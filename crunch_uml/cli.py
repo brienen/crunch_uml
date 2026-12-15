@@ -52,6 +52,8 @@ logger = logging.getLogger()
 # so externally exported env-vars and the baked-in defaults still apply.
 _TRANSLATE_ENV_MAP = [
     ("translate_backend", "CRUNCH_UML_TRANSLATE_BACKEND"),
+    ("translate_chain", "CRUNCH_UML_TRANSLATE_CHAIN"),
+    ("translate_on_fail", "CRUNCH_UML_TRANSLATE_ON_FAIL"),
     ("ollama_model", "CRUNCH_UML_OLLAMA_MODEL"),
     ("ollama_url", "CRUNCH_UML_OLLAMA_URL"),
     ("ollama_timeout", "CRUNCH_UML_OLLAMA_TIMEOUT"),

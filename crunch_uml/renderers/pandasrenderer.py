@@ -250,7 +250,8 @@ class I18nRenderer(JSONRenderer):
         if to_translate:
             workers = max(1, int(os.environ.get("CRUNCH_UML_TRANSLATE_WORKERS", "8")))
             total = len(to_translate)
-            logger.info(f"Translating {total} unique strings using {workers} worker(s)...")
+            logger.info(f"Translating {total} unique strings using {workers} worker(s) via {lang.chain_label()}...")
+            lang.reset_stats()
 
             progress = itertools.count(1)
             # Width for the [n/total] counter, padded so logs align visually.
@@ -275,13 +276,19 @@ class I18nRenderer(JSONRenderer):
                     max_retries=1,
                 )
                 idx = next(progress)
-                logger.info(f"[{idx:{width}d}/{total}] {_trim(v)} → {_trim(result)}")
+                shown = "(onvertaald)" if result is None else _trim(result)
+                engine = lang.last_engine()
+                via = f"({engine}) " if engine else ""
+                logger.info(f"[{idx:{width}d}/{total}] {via}{_trim(v)} → {shown}")
                 return result
 
             unique_list = list(to_translate)
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 results = list(pool.map(_do_translate, unique_list))
             translations = dict(zip(unique_list, results))
+            used = lang.stats()
+            summary = ", ".join(f"{name} {count}" for name, count in sorted(used.items(), key=lambda kv: -kv[1]))
+            logger.info(f"Vertaalmachines gebruikt: {summary or 'geen'}.")
 
         # Pass 3 — rebuild the output structure, preserving the exact shape
         # and ordering of the original implementation (one entry per input
@@ -303,7 +310,12 @@ class I18nRenderer(JSONRenderer):
                             translated_record[field] = pre
                         else:
                             cache_key = (value, section, field) if context_enabled else value
-                            translated_record[field] = translations.get(cache_key, value)
+                            translated = translations.get(cache_key, value)
+                            # None: de hele vertaalketen faalde en CRUNCH_UML_TRANSLATE_ON_FAIL=skip. Het veld
+                            # blijft weg, zodat een volgende run met update_i18n het opnieuw probeert.
+                            if translated is None:
+                                continue
+                            translated_record[field] = translated
                 if last_key is not None:
                     out_entries.append({last_key: translated_record})
             translated_data[section] = out_entries

@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v0.8.9 (2026-12-15)
+
+Translation falls back along a chain of engines you choose, and the log says which engine did what.
+
+- **Fallback chain.** `CRUNCH_UML_TRANSLATE_CHAIN` / `--translate_chain` sets the engines that `lang.translate` tries in order, for example `google,bing,ollama`: any engine of the translators library (`google`, `bing` = Microsoft, `deepl`, `yandex`, `alibaba`, ...) or `ollama`, optionally with a model (`ollama:mistral-small3.1:24b`). When one fails the next one takes over; when the whole chain fails a new round follows after the wait, as before. Without the setting nothing changes: `alibaba,google`, with Ollama first for `--translate_backend ollama`. The chain applies to the `translators` and `ollama` backends and to the online safety net of the `pipeline`.
+- **What happens when the whole chain fails.** `CRUNCH_UML_TRANSLATE_ON_FAIL=skip` / `--translate_on_fail skip` leaves the field out of the i18n output, so a later run with `update_i18n` tries it again. The default `source` keeps the source text, as before; a later run then treats it as translated.
+- **The log names the engine.** Each progress line shows the engine that delivered the translation (`[12/19124] (google) Ruiterpad → Equestrian Path`); a failure names the engine and the one tried next; the start line shows the chain and the end a count per engine.
+- The default engine of the translators library is `alibaba`, not Bing as the documentation said.
+- Code formatted with black 26.12, which CI installs since its release (formatting only).
+- `test_58` covers the chain, the fallback order, Ollama with a model, `skip`, the rounds, the renderer, the online layer of the pipeline, the command line and the log lines.
+
 ## v0.8.8 (2026-11-26)
 
 Everything crunch_uml produces says which crunch_uml made it.

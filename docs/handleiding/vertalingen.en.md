@@ -29,7 +29,7 @@ available:
 
 | Backend | When to use |
 | --- | --- |
-| `translators` (default) | Fast exports with zero setup. Uses Google/Bing endpoints. |
+| `translators` (default) | Fast exports with zero setup. Uses external engines: Alibaba first by default, then Google; set the order with the [fallback chain](#the-fallback-chain). |
 | `ollama` | Higher quality, offline, context-aware. Runs a local LLM (Mistral) via Ollama. |
 
 !!! tip "Casing is preserved automatically"
@@ -50,6 +50,40 @@ crunch_uml -sch my_model export -t i18n \
 No extra setup. Translations go through Google/Bing and are parallelised
 (8 worker threads) with deduplication of identical strings — a GGM-sized
 model typically completes within 1-2 minutes.
+
+## The fallback chain
+
+An external translation engine sometimes fails: a time-out, a limit or a temporary outage. The fallback chain sets
+which engines crunch_uml tries one after the other. When the first one fails, the next one takes over.
+
+```bash
+export CRUNCH_UML_TRANSLATE_CHAIN="google,bing,ollama"
+```
+
+Or on the command line: `--translate_chain google,bing,ollama`.
+
+- Each name is an engine of the [translators library](https://github.com/UlionTse/translators): `google`,
+  `bing` (Microsoft), `deepl`, `yandex`, `alibaba` and so on.
+- `ollama` uses the local model from `CRUNCH_UML_OLLAMA_MODEL`. `ollama:<model>` picks another model, for example
+  `ollama:mistral-small3.1:24b`. You can put several models in a row.
+- Without the setting the chain of earlier versions applies: `alibaba,google`, and with
+  `--translate_backend ollama` Ollama first: `ollama,alibaba,google`.
+- The chain applies to the `translators` and `ollama` backends and to the online safety net of the `pipeline`.
+
+**When the whole chain fails**, the source text stays by default (`source`); a later run with
+`--update_i18n True` then treats it as translated. With `CRUNCH_UML_TRANSLATE_ON_FAIL=skip` (or
+`--translate_on_fail skip`) the field stays untranslated: the export leaves it out of the i18n file and a later run
+tries it again.
+
+**The log** shows which engine translated a text, which one failed and which one was tried next:
+
+```text
+Translating 19124 unique strings using 8 worker(s) via google -> bing -> ollama...
+[   12/19124] (google) Ruiterpad → Equestrian Path
+Vertalen via google mislukt voor 'Taludblok' (...); probeer bing.
+[   13/19124] (bing) Taludblok → Slope block
+Vertaalmachines gebruikt: google 19050, bing 70, ollama 4.
+```
 
 ## The local path — Ollama + Mistral
 
@@ -92,7 +126,9 @@ variable. **CLI wins over env var, env var wins over the default.**
 
 | Setting | CLI flag | Env var | Default |
 | --- | --- | --- | --- |
-| Backend | `--translate_backend {translators,ollama}` | `CRUNCH_UML_TRANSLATE_BACKEND` | `translators` |
+| Backend | `--translate_backend {translators,ollama,pipeline}` | `CRUNCH_UML_TRANSLATE_BACKEND` | `translators` |
+| Fallback chain | `--translate_chain LIST` | `CRUNCH_UML_TRANSLATE_CHAIN` | `alibaba,google` |
+| When the chain fails | `--translate_on_fail {source,skip}` | `CRUNCH_UML_TRANSLATE_ON_FAIL` | `source` |
 | Model | `--ollama_model TAG` | `CRUNCH_UML_OLLAMA_MODEL` | `mistral-small3.1:24b` |
 | Server URL | `--ollama_url URL` | `CRUNCH_UML_OLLAMA_URL` | `http://localhost:11434` |
 | Timeout | `--ollama_timeout SEC` | `CRUNCH_UML_OLLAMA_TIMEOUT` | `120` |

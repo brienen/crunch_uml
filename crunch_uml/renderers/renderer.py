@@ -315,6 +315,29 @@ def add_args(argumentparser, subparser_dict):
         ),
     )
     output_subparser.add_argument(
+        "--translate_chain",
+        type=str,
+        default=None,
+        help=(
+            "i18n renderer: ordered fallback chain of translation engines, comma-separated, e.g. "
+            "'google,bing,ollama' or 'google,ollama:mistral-small3.1:24b'. Each entry is an engine of the "
+            "translators library (google, bing = Microsoft, deepl, yandex, alibaba, ...) or 'ollama[:model]'. "
+            "The next engine is tried when one fails. Default: 'alibaba,google' (with 'ollama' first for "
+            "--translate_backend ollama). Overrides CRUNCH_UML_TRANSLATE_CHAIN."
+        ),
+    )
+    output_subparser.add_argument(
+        "--translate_on_fail",
+        type=str,
+        choices=["source", "skip"],
+        default=None,
+        help=(
+            "i18n renderer: what to do when the whole chain fails. 'source' (default) keeps the source text as "
+            "the translation; 'skip' leaves the field untranslated, so a later run with update_i18n tries it "
+            "again. Overrides CRUNCH_UML_TRANSLATE_ON_FAIL."
+        ),
+    )
+    output_subparser.add_argument(
         "--termbanks",
         type=str,
         default=None,

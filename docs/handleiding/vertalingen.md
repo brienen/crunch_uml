@@ -27,7 +27,7 @@ GEMMA-tags) automatisch naar een doeltaal vertalen. Er zijn drie backends:
 
 | Backend | Wanneer kiezen |
 | --- | --- |
-| `translators` (standaard) | Snelle exports zonder extra setup. Gebruikt Google/Bing endpoints. |
+| `translators` (standaard) | Snelle exports zonder extra setup. Gebruikt externe vertaalmachines: standaard eerst Alibaba, dan Google; de volgorde stel je in met de [terugvalketen](#de-terugvalketen). |
 | `ollama` | Hogere kwaliteit, offline, context-bewust. Draait een lokaal LLM (Mistral) via Ollama. |
 | `pipeline` | Hoogste kwaliteit én reproduceerbaar: gelaagde pijplijn met officiële termbanken (IATE, EuroVoc, eigen LOD) en lokale LLM's met stemmen. Zie [de pijplijn-sectie](#de-deterministische-vertaalpijplijn) hieronder. |
 
@@ -46,9 +46,43 @@ crunch_uml -sch mijn_model export -t i18n \
     --language en --translate True --from_language nl
 ```
 
-Geen extra setup nodig. De vertalingen lopen via Google/Bing en zijn
+Geen extra setup nodig. De vertalingen lopen via externe vertaalmachines (standaard Alibaba, dan Google) en zijn
 geparalleliseerd (8 worker threads tegelijk) met deduplicatie van identieke
 strings — een GGM-grootte model is doorgaans binnen 1-2 minuten klaar.
+
+## De terugvalketen
+
+Een externe vertaalmachine faalt soms: een time-out, een limiet of een tijdelijke storing. Met de terugvalketen
+bepaal je welke machines crunch_uml achter elkaar probeert. Faalt de eerste, dan neemt de volgende het over.
+
+```bash
+export CRUNCH_UML_TRANSLATE_CHAIN="google,bing,ollama"
+```
+
+Of op de opdrachtregel: `--translate_chain google,bing,ollama`.
+
+- Elke naam is een vertaalmachine van de [translators-library](https://github.com/UlionTse/translators):
+  `google`, `bing` (Microsoft), `deepl`, `yandex`, `alibaba` enzovoort.
+- `ollama` gebruikt het lokale model uit `CRUNCH_UML_OLLAMA_MODEL`. Met `ollama:<model>` kies je een ander model,
+  bijvoorbeeld `ollama:mistral-small3.1:24b`. Je kunt ook meerdere modellen achter elkaar zetten.
+- Zonder instelling geldt de keten van eerdere versies: `alibaba,google`, en bij `--translate_backend ollama`
+  eerst Ollama: `ollama,alibaba,google`.
+- De keten geldt voor de backends `translators` en `ollama`, en voor het online vangnet van de `pipeline`.
+
+**Als de hele keten faalt**, blijft standaard de brontekst staan (`source`). Een volgende run met
+`--update_i18n True` ziet die dan als vertaald. Met `CRUNCH_UML_TRANSLATE_ON_FAIL=skip` (of
+`--translate_on_fail skip`) blijft het veld onvertaald: de export zet het niet in het i18n-bestand en een volgende
+run probeert het opnieuw.
+
+**In de log** zie je welke machine een tekst vertaalde, welke faalde en welke daarna aan de beurt was:
+
+```text
+Translating 19124 unique strings using 8 worker(s) via google -> bing -> ollama...
+[   12/19124] (google) Ruiterpad → Equestrian Path
+Vertalen via google mislukt voor 'Taludblok' (...); probeer bing.
+[   13/19124] (bing) Taludblok → Slope block
+Vertaalmachines gebruikt: google 19050, bing 70, ollama 4.
+```
 
 ## Het lokale pad — Ollama + Mistral
 
@@ -91,7 +125,9 @@ heeft voorrang op env-var, env-var op de default.**
 
 | Instelling | CLI-flag | Env-var | Default |
 | --- | --- | --- | --- |
-| Backend | `--translate_backend {translators,ollama}` | `CRUNCH_UML_TRANSLATE_BACKEND` | `translators` |
+| Backend | `--translate_backend {translators,ollama,pipeline}` | `CRUNCH_UML_TRANSLATE_BACKEND` | `translators` |
+| Terugvalketen | `--translate_chain LIJST` | `CRUNCH_UML_TRANSLATE_CHAIN` | `alibaba,google` |
+| Als de keten faalt | `--translate_on_fail {source,skip}` | `CRUNCH_UML_TRANSLATE_ON_FAIL` | `source` |
 | Model | `--ollama_model TAG` | `CRUNCH_UML_OLLAMA_MODEL` | `mistral-small3.1:24b` |
 | Server URL | `--ollama_url URL` | `CRUNCH_UML_OLLAMA_URL` | `http://localhost:11434` |
 | Timeout | `--ollama_timeout SEC` | `CRUNCH_UML_OLLAMA_TIMEOUT` | `120` |

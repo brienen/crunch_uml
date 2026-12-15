@@ -305,10 +305,12 @@ class TranslationPipeline:
 
         results: Dict[ResultKey, Dict[str, str]] = {}
         for key, fields in pending.items():
-            results[key] = {
+            translated = {
                 field_name: lang.translate(value, to_language, from_language, max_retries=1)
                 for field_name, value in fields.items()
             }
+            # None betekent: de vertaalketen faalde en CRUNCH_UML_TRANSLATE_ON_FAIL=skip; het veld blijft open.
+            results[key] = {name: text for name, text in translated.items() if text is not None}
         return results
 
     # -- main entry ----------------------------------------------------------
