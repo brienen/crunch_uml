@@ -37,29 +37,27 @@ DOMEIN = URIRef(BASE + "domein-zorg/")
 @pytest.fixture(scope="module")
 def graaf():
     cli.main(["-sch", SCHEMA, "import", "-f", FIXTURE, "-t", "eaxmi", "-db_create"])
-    cli.main(
-        [
-            "-sch",
-            SCHEMA,
-            "export",
-            "-f",
-            OUTPUT,
-            "-t",
-            "ttl",
-            "--linked_data_namespace",
-            BASE,
-            "--lod_version",
-            "v1.2.3",
-            "--lod_title",
-            "Testmodel Zorg (LOD)",
-            "--lod_publisher",
-            "https://www.delft.nl/",
-            "--lod_license",
-            "https://creativecommons.org/licenses/by/4.0/",
-            "--lod_informatiedomein",
-            "Zorg",
-        ]
-    )
+    cli.main([
+        "-sch",
+        SCHEMA,
+        "export",
+        "-f",
+        OUTPUT,
+        "-t",
+        "ttl",
+        "--linked_data_namespace",
+        BASE,
+        "--lod_version",
+        "v1.2.3",
+        "--lod_title",
+        "Testmodel Zorg (LOD)",
+        "--lod_publisher",
+        "https://www.delft.nl/",
+        "--lod_license",
+        "https://creativecommons.org/licenses/by/4.0/",
+        "--lod_informatiedomein",
+        "Zorg",
+    ])
     graph = Graph()
     graph.parse(OUTPUT, format="turtle")
     yield graph
@@ -140,39 +138,35 @@ def test_alle_labels_en_definities_hebben_de_taaltag(graaf):
 def test_taal_is_instelbaar():
     bestand = "./test/output/mim_lod_en.ttl"
     try:
-        cli.main(
-            [
-                "-sch",
-                SCHEMA,
-                "export",
-                "-f",
-                bestand,
-                "-t",
-                "ttl",
-                "--linked_data_namespace",
-                BASE,
-                "--lod_language",
-                "en",
-            ]
-        )
+        cli.main([
+            "-sch",
+            SCHEMA,
+            "export",
+            "-f",
+            bestand,
+            "-t",
+            "ttl",
+            "--linked_data_namespace",
+            BASE,
+            "--lod_language",
+            "en",
+        ])
         graph = Graph().parse(bestand, format="turtle")
         assert (ZORG.patient, RDFS.label, Literal("Patient", lang="en")) in graph
         assert (INFORMATIEMODEL, MIM.mimtaal, Literal("en")) in graph
-        cli.main(
-            [
-                "-sch",
-                SCHEMA,
-                "export",
-                "-f",
-                bestand,
-                "-t",
-                "ttl",
-                "--linked_data_namespace",
-                BASE,
-                "--lod_language",
-                "",
-            ]
-        )
+        cli.main([
+            "-sch",
+            SCHEMA,
+            "export",
+            "-f",
+            bestand,
+            "-t",
+            "ttl",
+            "--linked_data_namespace",
+            BASE,
+            "--lod_language",
+            "",
+        ])
         graph = Graph().parse(bestand, format="turtle")
         assert (ZORG.patient, RDFS.label, Literal("Patient")) in graph
         assert list(graph.objects(INFORMATIEMODEL, MIM.mimtaal)) == []
@@ -463,9 +457,10 @@ def test_export_valideert_tegen_mim_shapes_op_ontbrekende_brondata_na(graaf):
         r for r in meldingen if resultaten.value(r, SH.sourceConstraintComponent) == SH.MinCountConstraintComponent
     ]
     assert MIM.type not in {resultaten.value(r, SH.resultPath) for r in mincount}
-    assert {
-        resultaten.value(r, SH.focusNode) for r in mincount if resultaten.value(r, SH.resultPath) == MIM.kardinaliteit
-    } == {ZORG.behandelrelatie}
+    assert (
+        {resultaten.value(r, SH.focusNode) for r in mincount if resultaten.value(r, SH.resultPath) == MIM.kardinaliteit}
+        == {ZORG.behandelrelatie}
+    )
 
     # Bekende gaten in het testmodel: enumeratiewaarden hebben in EA geen datum opname.
     paden = {(r, resultaten.value(r, SH.resultPath)) for r in meldingen}

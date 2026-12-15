@@ -19,29 +19,25 @@ SCHEMA_XMI = "monumentenmim_xmi"
 
 
 def setup_module():
-    cli.main(
-        [
-            "-sch",
-            SCHEMA_QEA,
-            "import",
-            "-f",
-            "./test/data/MonumentenMIM.qea",
-            "-t",
-            "qea",
-            "-db_create",
-        ]
-    )
-    cli.main(
-        [
-            "-sch",
-            SCHEMA_XMI,
-            "import",
-            "-f",
-            "./test/data/MonumentenMIM.xml",
-            "-t",
-            "eaxmi",
-        ]
-    )
+    cli.main([
+        "-sch",
+        SCHEMA_QEA,
+        "import",
+        "-f",
+        "./test/data/MonumentenMIM.qea",
+        "-t",
+        "qea",
+        "-db_create",
+    ])
+    cli.main([
+        "-sch",
+        SCHEMA_XMI,
+        "import",
+        "-f",
+        "./test/data/MonumentenMIM.xml",
+        "-t",
+        "eaxmi",
+    ])
 
 
 def get_schemas():

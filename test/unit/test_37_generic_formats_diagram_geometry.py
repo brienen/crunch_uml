@@ -76,19 +76,17 @@ def test_csv_roundtrip_includes_diagram_geometry():
     # diagram_generalization is empty for this model: the export must still be
     # readable, so the return code of every import is checked.
     for table in ("diagram_class", "diagram_enumeration", "diagram_association", "diagram_generalization"):
-        rc = cli.main(
-            [
-                "-sch",
-                "fmt_geo_csv",
-                "import",
-                "-f",
-                f"{prefix}_{table}.csv",
-                "-t",
-                "csv",
-                "--entity_name",
-                table,
-            ]
-        )
+        rc = cli.main([
+            "-sch",
+            "fmt_geo_csv",
+            "import",
+            "-f",
+            f"{prefix}_{table}.csv",
+            "-t",
+            "csv",
+            "--entity_name",
+            table,
+        ])
         assert rc == 0, f"importing exported csv for {table} failed"
     assert_junction_rows_equal(SOURCE, "fmt_geo_csv")
 

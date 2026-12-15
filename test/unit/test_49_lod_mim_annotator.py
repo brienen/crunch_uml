@@ -113,8 +113,8 @@ def test_informatiemodel_zonder_opties_valt_terug_op_het_pakket_en_telt_gaten():
     ann.annotate_informatiemodel(uri, pkg)
     assert (uri, OWL.versionInfo, Literal("2.5.0")) in graph
     assert (uri, DCTERMS.title, Literal("Model", lang="nl")) in graph
-    assert ann.ontbrekend[("Informatiemodel", "informatiedomein")] == 1
-    assert ann.ontbrekend[("Informatiemodel", "datumOpname")] == 1
+    assert ann.ontbrekend["Informatiemodel", "informatiedomein"] == 1
+    assert ann.ontbrekend["Informatiemodel", "datumOpname"] == 1
     assert list(graph.objects(uri, DCTERMS.publisher)) == []
 
 
@@ -200,7 +200,7 @@ def test_relatieklasse_is_subklasse_van_rdf_statement():
     assert (NS.behandelrelatie, MIM.unidirectioneel, Literal(True)) in graph
     assert (NS.behandelrelatie, MIM.aggregatietype, MIM.Geen) in graph
     assert (NS.behandelrelatie, MIM.mogelijkGeenWaarde, Literal(False)) in graph
-    assert ann.ontbrekend[("Relatieklasse", "kardinaliteit")] == 1
+    assert ann.ontbrekend["Relatieklasse", "kardinaliteit"] == 1
 
 
 def test_gegevensgroeptype_en_gestructureerd_datatype_typering():
@@ -233,7 +233,7 @@ def test_referentielijst_vraagt_locatie():
     )
     ann.annotate_class(NS.land, lijst, mim.REFERENTIELIJST)
     assert (NS.land, RDF.type, MIM.Referentielijst) in graph
-    assert ann.ontbrekend[("Referentielijst", "locatie")] == 1
+    assert ann.ontbrekend["Referentielijst", "locatie"] == 1
 
 
 # ---------------------------------------------------------------------------
@@ -349,7 +349,7 @@ def test_niet_ja_nee_wordt_default_en_geteld():
         range_uri=XSD.string,
     )
     assert (prop, MIM.indicatieFormeleHistorie, Literal(False)) in graph
-    assert ann.onvertaald[("indicatieFormeleHistorie", "geen ja/nee: n.v.t.")] == 1
+    assert ann.onvertaald["indicatieFormeleHistorie", "geen ja/nee: n.v.t."] == 1
 
 
 def test_memo_placeholder_levert_geen_patroon():
@@ -595,7 +595,7 @@ def test_relatiesoort_mogelijk_geen_waarde_en_nul_tot_een():
     assert (prop, MIM.kardinaliteit, Literal("0..1")) in graph
     assert list(graph.objects(shape, SH.minCount)) == []
     assert (shape, SH.maxCount, Literal(1)) in graph
-    assert ann.ontbrekend[("Relatiesoort", "authentiek")] == 1
+    assert ann.ontbrekend["Relatiesoort", "authentiek"] == 1
 
 
 def test_relatiesoort_zonder_naam_gebruikt_de_rol_en_onbruikbare_kardinaliteit_wordt_geteld():
@@ -606,8 +606,8 @@ def test_relatiesoort_zonder_naam_gebruikt_de_rol_en_onbruikbare_kardinaliteit_w
     )
     assert (prop, MIM.naam, Literal("behandelaar", lang="nl")) in graph
     assert list(graph.objects(prop, MIM.kardinaliteit)) == []
-    assert ann.ontbrekend[("Relatiesoort", "kardinaliteit")] == 1
-    assert ann.onvertaald[("kardinaliteit", "onbruikbaar: -1..-1")] == 1
+    assert ann.ontbrekend["Relatiesoort", "kardinaliteit"] == 1
+    assert ann.onvertaald["kardinaliteit", "onbruikbaar: -1..-1"] == 1
     # De relatie staat met naam in de samenvatting, zodat ze in EA te vinden is.
     assert ann.onbruikbare_kardinaliteit == ["'behandelaar' (zorg/patient -> zorg/zorgverlener): -1..-1"]
     assert "'behandelaar' (zorg/patient -> zorg/zorgverlener): -1..-1" in ann.samenvatting()
@@ -647,7 +647,7 @@ def test_enumeratie_en_waarden():
     assert (concept, MIM.code, Literal("1")) in graph
     assert (concept, MIM.definitie, Literal("In behandeling.", lang="nl")) in graph
     assert (concept, RDFS.label, Literal("actief", lang="nl")) in graph
-    assert ann.ontbrekend[("Enumeratiewaarde", "datumOpname")] == 1
+    assert ann.ontbrekend["Enumeratiewaarde", "datumOpname"] == 1
 
 
 # ---------------------------------------------------------------------------

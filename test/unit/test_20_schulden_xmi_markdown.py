@@ -49,31 +49,27 @@ def test_schulden_xmi_markdown_export():
     # ------------------------------------------------------------------
     # Stap 1: Importeer SchuldenXMI.xml
     # ------------------------------------------------------------------
-    cli.main(
-        [
-            "import",
-            "-f",
-            "./test/data/SchuldenXMI.xml",
-            "-t",
-            "eaxmi",
-            "-db_create",
-        ]
-    )
+    cli.main([
+        "import",
+        "-f",
+        "./test/data/SchuldenXMI.xml",
+        "-t",
+        "eaxmi",
+        "-db_create",
+    ])
 
     # ------------------------------------------------------------------
     # Stap 2: Transformeer (copy) naar schema 'schulden'
     # ------------------------------------------------------------------
-    cli.main(
-        [
-            "transform",
-            "-ttp",
-            "copy",
-            "-sch_to",
-            "schulden",
-            "-rt_pkg",
-            ROOT_PKG_ID,
-        ]
-    )
+    cli.main([
+        "transform",
+        "-ttp",
+        "copy",
+        "-sch_to",
+        "schulden",
+        "-rt_pkg",
+        ROOT_PKG_ID,
+    ])
 
     # Verifieer dat het schema is aangemaakt
     database = db.Database(const.DATABASE_URL, db_create=False)
@@ -83,19 +79,17 @@ def test_schulden_xmi_markdown_export():
     # ------------------------------------------------------------------
     # Stap 3: Exporteer naar Markdown met ggm_md-renderer
     # ------------------------------------------------------------------
-    cli.main(
-        [
-            "-sch",
-            "schulden",
-            "export",
-            "-t",
-            "ggm_md",
-            "-f",
-            OUTPUT_BASE,
-            "--output_package_ids",
-            MODEL_PKG_ID,
-        ]
-    )
+    cli.main([
+        "-sch",
+        "schulden",
+        "export",
+        "-t",
+        "ggm_md",
+        "-f",
+        OUTPUT_BASE,
+        "--output_package_ids",
+        MODEL_PKG_ID,
+    ])
 
     # ------------------------------------------------------------------
     # Stap 4: Controleer uitvoerbestand

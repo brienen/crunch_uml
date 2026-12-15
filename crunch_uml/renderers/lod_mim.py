@@ -81,13 +81,13 @@ class MimAnnotator:
 
     def _verplicht(self, soort, veld, aanwezig: bool):
         if not aanwezig:
-            self.ontbrekend[(soort, veld)] += 1
+            self.ontbrekend[soort, veld] += 1
 
     def _bool(self, uri, pred, value, default: Optional[bool], soort, veld):
         parsed = mim.parse_bool(value)
         if parsed is None and mim.clean_value(value) is not None:
             # 'n.v.t.', 'zie groep': wel een waarde, maar geen ja/nee.
-            self.onvertaald[(veld, f"geen ja/nee: {mim.clean_value(value)}")] += 1
+            self.onvertaald[veld, f"geen ja/nee: {mim.clean_value(value)}"] += 1
         if parsed is None:
             parsed = default
         if parsed is None:
@@ -103,7 +103,7 @@ class MimAnnotator:
             return
         literal = mim.date_literal(text)
         if literal is None:
-            self.onvertaald[(veld, f"datum onleesbaar: {text[:40]}")] += 1
+            self.onvertaald[veld, f"datum onleesbaar: {text[:40]}"] += 1
             if verplicht:
                 self._verplicht(soort, veld, False)
             return
@@ -135,7 +135,7 @@ class MimAnnotator:
         if concept is None:
             text = mim.clean_value(value)
             if text is not None:
-                self.onvertaald[("authentiek", f"onbekende categorie: {text[:40]}")] += 1
+                self.onvertaald["authentiek", f"onbekende categorie: {text[:40]}"] += 1
             self._verplicht(soort, "authentiek", False)
             return
         self.g.add((uri, MIM.authentiek, concept))
@@ -467,17 +467,15 @@ class MimAnnotator:
             self.g.add((uri, RDF.type, SH.NodeShape))
             self.g.add((uri, SH.datatype, xsd_type))
             self.g.add((uri, RDFS.label, self.lit(label)))
-            self.g.add(
-                (
-                    uri,
-                    MIM.definitie,
-                    self.lit(
-                        f"Primitief datatype '{label}' uit het bronmodel, uitgedrukt als {str(xsd_type).rsplit('#', 1)[-1]}."
-                    ),
-                )
-            )
-            self.ontbrekend[("PrimitiefDatatype", "herkomst")] += 1
-            self.ontbrekend[("PrimitiefDatatype", "datumOpname")] += 1
+            self.g.add((
+                uri,
+                MIM.definitie,
+                self.lit(
+                    f"Primitief datatype '{label}' uit het bronmodel, uitgedrukt als {str(xsd_type).rsplit('#', 1)[-1]}."
+                ),
+            ))
+            self.ontbrekend["PrimitiefDatatype", "herkomst"] += 1
+            self.ontbrekend["PrimitiefDatatype", "datumOpname"] += 1
         return self._eigen_datatypen[sleutel]
 
     def _lengte_patroon(self, prop_uri, shape_node, attribute, max_length):
@@ -556,7 +554,7 @@ class MimAnnotator:
         else:
             self._verplicht(soort, "kardinaliteit", False)
             if mim.clean_value(assoc.dst_mult_start) or mim.clean_value(assoc.dst_mult_end):
-                self.onvertaald[("kardinaliteit", f"onbruikbaar: {assoc.dst_mult_start}..{assoc.dst_mult_end}")] += 1
+                self.onvertaald["kardinaliteit", f"onbruikbaar: {assoc.dst_mult_start}..{assoc.dst_mult_end}"] += 1
                 self.onbruikbare_kardinaliteit.append(
                     f"'{naam}' ({self._kort(bron_uri)} -> {self._kort(doel_uri)}): "
                     f"{mim.clean_value(assoc.dst_mult_start) or ''}..{mim.clean_value(assoc.dst_mult_end) or ''}"

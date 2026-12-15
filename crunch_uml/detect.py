@@ -40,36 +40,32 @@ _PROLOG_CLEAN = "clean"
 _PROLOG_DOCTYPE = "doctype"
 _PROLOG_TRUNCATED = "truncated"
 
-QEA_TABLES = frozenset(
-    {
-        "t_package",
-        "t_object",
-        "t_attribute",
-        "t_connector",
-        "t_objectproperties",
-        "t_attributetag",
-        "t_connectortag",
-        "t_diagram",
-        "t_diagramobjects",
-        "t_diagramlinks",
-    }
-)
-CRUNCH_TABLES = frozenset(
-    {
-        "packages",
-        "classes",
-        "attributes",
-        "enumerations",
-        "enumerationliterals",
-        "associations",
-        "generalizations",
-        "diagrams",
-        "diagram_class",
-        "diagram_enumeration",
-        "diagram_association",
-        "diagram_generalization",
-    }
-)
+QEA_TABLES = frozenset({
+    "t_package",
+    "t_object",
+    "t_attribute",
+    "t_connector",
+    "t_objectproperties",
+    "t_attributetag",
+    "t_connectortag",
+    "t_diagram",
+    "t_diagramobjects",
+    "t_diagramlinks",
+})
+CRUNCH_TABLES = frozenset({
+    "packages",
+    "classes",
+    "attributes",
+    "enumerations",
+    "enumerationliterals",
+    "associations",
+    "generalizations",
+    "diagrams",
+    "diagram_class",
+    "diagram_enumeration",
+    "diagram_association",
+    "diagram_generalization",
+})
 
 ARTIFACT_FORMAT = "semtk-crunch-artifact"
 
