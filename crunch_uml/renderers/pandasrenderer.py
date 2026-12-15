@@ -1158,14 +1158,12 @@ class SchemaDiffMarkdownRenderer(Renderer):
             av = self._value_for_diff(f, _safe_get(a, f), side_a=True, ctx=ctx)
             bv = self._value_for_diff(f, _safe_get(b, f), side_a=False, ctx=ctx)
             if av != bv:
-                out.append(
-                    {
-                        "field": f,
-                        "label": _FIELD_LABELS.get(f, f),
-                        "old": av,
-                        "new": bv,
-                    }
-                )
+                out.append({
+                    "field": f,
+                    "label": _FIELD_LABELS.get(f, f),
+                    "old": av,
+                    "new": bv,
+                })
         return out
 
     # ------------------------------------------------------------------

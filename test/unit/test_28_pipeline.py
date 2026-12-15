@@ -91,7 +91,7 @@ def test_exact_termbank_hit_skips_llm_for_name_only_element(monkeypatch, caplog)
     with caplog.at_level("INFO"):
         results = pipe.translate_elements([element], "en", "nl")
 
-    assert results[("classes", "E1")]["name"] == "Permit"  # reconcile_case: PascalCase bron
+    assert results["classes", "E1"]["name"] == "Permit"  # reconcile_case: PascalCase bron
     assert fake.calls == [], "geen LLM-call verwacht bij een eenduidige termbanktreffer"
     assert any("deterministisch vertaald" in m and "vergunning" in m for m in caplog.messages)
 
@@ -112,7 +112,7 @@ def test_homonym_is_disambiguated_on_definition_before_any_model(monkeypatch):
     results = pipe.translate_elements([element], "en", "nl")
 
     # Naam ligt deterministisch vast op het juridische concept...
-    assert results[("classes", "E1")]["name"] == "Party"
+    assert results["classes", "E1"]["name"] == "Party"
     # ...en alleen de definitie ging nog door de LLM, mét de naam in het glossarium.
     assert len(fake.calls) >= 1
     assert all("name" not in c["fields"] for c in fake.calls)
@@ -129,7 +129,7 @@ def test_ambiguous_name_goes_to_llm_with_candidates(monkeypatch):
 
     results = pipe.translate_elements([element], "en", "nl")
 
-    assert results[("classes", "E1")]["name"] == "Party"
+    assert results["classes", "E1"]["name"] == "Party"
     assert len(fake.calls) == 2  # beide werkpaarden, geen escalatie
     assert len(element.candidates) == 2  # kandidaten uit de termbank hingen aan het element
 
@@ -142,14 +142,12 @@ def test_ambiguous_name_goes_to_llm_with_candidates(monkeypatch):
 def test_package_translation_propagates_into_class_glossary(monkeypatch):
     """Level 1 translates the package; level 2 must see that translation in
     its binding glossary when the term occurs in its source text."""
-    fake = FakeLLM(
-        {
-            ("PKG", "wp1"): {"name": "Permits"},
-            ("PKG", "wp2"): {"name": "Permits"},
-            ("CLS", "wp1"): {"name": "Application", "definitie": "An application within Permits."},
-            ("CLS", "wp2"): {"name": "Application"},
-        }
-    )
+    fake = FakeLLM({
+        ("PKG", "wp1"): {"name": "Permits"},
+        ("PKG", "wp2"): {"name": "Permits"},
+        ("CLS", "wp1"): {"name": "Application", "definitie": "An application within Permits."},
+        ("CLS", "wp2"): {"name": "Application"},
+    })
     _install(monkeypatch, fake)
     pipe = TranslationPipeline(_preflight(termbanks=()))
 
@@ -161,7 +159,7 @@ def test_package_translation_propagates_into_class_glossary(monkeypatch):
     ]
     results = pipe.translate_elements(elements, "en", "nl")
 
-    assert results[("packages", "PKG")]["name"] == "Permits"
+    assert results["packages", "PKG"]["name"] == "Permits"
     # De klasse-call kreeg het pakketglossarium mee.
     class_calls = [c for c in fake.calls if c["key"] == "CLS"]
     assert class_calls, "klasse moet door de LLM zijn gegaan"
@@ -176,12 +174,10 @@ def test_package_translation_propagates_into_class_glossary(monkeypatch):
 
 
 def test_agreeing_workhorses_accept_without_heavy_model(monkeypatch):
-    fake = FakeLLM(
-        {
-            ("E1", "wp1"): {"name": "ConstructionActivity", "definitie": "d"},
-            ("E1", "wp2"): {"name": "construction_activity", "definitie": "iets anders"},
-        }
-    )
+    fake = FakeLLM({
+        ("E1", "wp1"): {"name": "ConstructionActivity", "definitie": "d"},
+        ("E1", "wp2"): {"name": "construction_activity", "definitie": "iets anders"},
+    })
     _install(monkeypatch, fake)
     pipe = TranslationPipeline(_preflight(termbanks=()))
     element = Element(section="classes", key="E1", fields={"name": "Bouwactiviteit", "definitie": "Het bouwen."})
@@ -189,18 +185,16 @@ def test_agreeing_workhorses_accept_without_heavy_model(monkeypatch):
     results = pipe.translate_elements([element], "en", "nl")
 
     # Genormaliseerd gelijk → geaccepteerd; het zware model is nooit aangeroepen.
-    assert results[("classes", "E1")]["name"] == "ConstructionActivity"
+    assert results["classes", "E1"]["name"] == "ConstructionActivity"
     assert [c["model"] for c in fake.calls] == ["wp1", "wp2"]
 
 
 def test_disagreeing_workhorses_escalate_to_heavy_model(monkeypatch, caplog):
-    fake = FakeLLM(
-        {
-            ("E1", "wp1"): {"name": "Case"},
-            ("E1", "wp2"): {"name": "Matter"},
-            ("E1", "heavy"): {"name": "LegalCase"},
-        }
-    )
+    fake = FakeLLM({
+        ("E1", "wp1"): {"name": "Case"},
+        ("E1", "wp2"): {"name": "Matter"},
+        ("E1", "heavy"): {"name": "LegalCase"},
+    })
     _install(monkeypatch, fake)
     pipe = TranslationPipeline(_preflight(termbanks=()))
     element = Element(section="classes", key="E1", fields={"name": "Zaak"})
@@ -209,7 +203,7 @@ def test_disagreeing_workhorses_escalate_to_heavy_model(monkeypatch, caplog):
         results = pipe.translate_elements([element], "en", "nl")
 
     assert [c["model"] for c in fake.calls] == ["wp1", "wp2", "heavy"]
-    assert results[("classes", "E1")]["name"] == "LegalCase"
+    assert results["classes", "E1"]["name"] == "LegalCase"
     assert any("oneens over naam" in m for m in caplog.messages)
 
 
@@ -222,21 +216,19 @@ def test_disagreement_without_heavy_model_keeps_primary_and_warns(monkeypatch, c
     with caplog.at_level("WARNING"):
         results = pipe.translate_elements([element], "en", "nl")
 
-    assert results[("classes", "E1")]["name"] == "Case"  # primaire werkpaard
+    assert results["classes", "E1"]["name"] == "Case"  # primaire werkpaard
     assert any("geen zwaar model beschikbaar" in m for m in caplog.messages)
 
 
 def test_glossary_violation_in_definition_escalates(monkeypatch):
     """The primary workhorse ignores the binding term 'permit' in the
     definition: deterministic compliance check must escalate to heavy."""
-    fake = FakeLLM(
-        {
-            ("PKG", "wp1"): {"name": "Permit"},
-            ("PKG", "wp2"): {"name": "Permit"},
-            ("E1", "wp1"): {"definitie": "A licence is required."},
-            ("E1", "heavy"): {"definitie": "A permit is required."},
-        }
-    )
+    fake = FakeLLM({
+        ("PKG", "wp1"): {"name": "Permit"},
+        ("PKG", "wp2"): {"name": "Permit"},
+        ("E1", "wp1"): {"definitie": "A licence is required."},
+        ("E1", "heavy"): {"definitie": "A permit is required."},
+    })
     _install(monkeypatch, fake)
     pipe = TranslationPipeline(_preflight(termbanks=()))
 
@@ -246,7 +238,7 @@ def test_glossary_violation_in_definition_escalates(monkeypatch):
     ]
     results = pipe.translate_elements(elements, "en", "nl")
 
-    assert results[("attributes", "E1")]["definitie"] == "A permit is required."
+    assert results["attributes", "E1"]["definitie"] == "A permit is required."
     heavy_calls = [c for c in fake.calls if c["model"] == "heavy"]
     assert [c["key"] for c in heavy_calls] == ["E1"]
 
@@ -261,7 +253,7 @@ def test_single_workhorse_never_runs_second_pass(monkeypatch):
     results = pipe.translate_elements([element], "en", "nl")
 
     assert [c["model"] for c in fake.calls] == ["wp1"]
-    assert results[("classes", "E1")]["name"] == "Case"
+    assert results["classes", "E1"]["name"] == "Case"
 
 
 def test_transient_llm_failure_is_retried_with_backoff(monkeypatch):
@@ -285,7 +277,7 @@ def test_transient_llm_failure_is_retried_with_backoff(monkeypatch):
 
     results = pipe.translate_elements([element], "en", "nl")
 
-    assert results[("classes", "E1")]["name"] == "Case"
+    assert results["classes", "E1"]["name"] == "Case"
     assert attempts["n"] == 2
     assert sleeps == [pipeline_mod.LLM_RETRY_BACKOFF_SECONDS]
 
@@ -306,7 +298,7 @@ def test_persistent_llm_failure_keeps_source_after_all_attempts(monkeypatch, cap
         results = pipe.translate_elements([element], "en", "nl")
 
     assert calls["n"] == pipeline_mod.LLM_ATTEMPTS
-    assert results[("classes", "E1")]["name"] == "Zaak"
+    assert results["classes", "E1"]["name"] == "Zaak"
     assert any("definitief mislukt" in m for m in caplog.messages)
 
 
@@ -327,7 +319,7 @@ def test_without_llm_the_nmt_safety_net_translates(monkeypatch):
     element = Element(section="classes", key="E1", fields={"definitie": "Het bouwen."})
 
     results = pipe.translate_elements([element], "en", "nl")
-    assert results[("classes", "E1")]["definitie"] == "NMT:Het bouwen."
+    assert results["classes", "E1"]["definitie"] == "NMT:Het bouwen."
 
 
 def test_without_llm_and_nmt_online_runs_only_when_allowed(monkeypatch):
@@ -344,7 +336,7 @@ def test_without_llm_and_nmt_online_runs_only_when_allowed(monkeypatch):
     pipe = TranslationPipeline(_preflight(llm_enabled=False, termbanks=(), online_enabled=True))
     element = Element(section="classes", key="E1", fields={"name": "Zaak"})
     results = pipe.translate_elements([element], "en", "nl")
-    assert results[("classes", "E1")]["name"] == "ONLINE:Zaak"
+    assert results["classes", "E1"]["name"] == "ONLINE:Zaak"
     assert calls == ["Zaak"]
 
 
@@ -355,7 +347,7 @@ def test_nothing_available_keeps_source_values_with_warning(monkeypatch, caplog)
     with caplog.at_level("WARNING"):
         results = pipe.translate_elements([element], "en", "nl")
 
-    assert results[("classes", "E1")] == {"name": "Zaak", "definitie": "Een zaak."}
+    assert results["classes", "E1"] == {"name": "Zaak", "definitie": "Een zaak."}
     assert any("konden niet vertaald worden" in m for m in caplog.messages)
 
 
@@ -370,5 +362,5 @@ def test_termbank_layer_still_works_without_any_generation_layer(monkeypatch, ca
     with caplog.at_level("WARNING"):
         results = pipe.translate_elements(elements, "en", "nl")
 
-    assert results[("classes", "E1")]["name"] == "Permit"
-    assert results[("classes", "E2")]["name"] == "Onvindbaar"
+    assert results["classes", "E1"]["name"] == "Permit"
+    assert results["classes", "E2"]["name"] == "Onvindbaar"

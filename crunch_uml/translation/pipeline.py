@@ -217,7 +217,7 @@ class TranslationPipeline:
         escalate: Dict[ResultKey, str] = {}  # key -> reden
         if llm_status.voting_enabled:
             second = llm_status.workhorses[1].tag
-            vote_elements = [e for e in elements if "name" in pending[(e.section, e.key)]]
+            vote_elements = [e for e in elements if "name" in pending[e.section, e.key]]
             if vote_elements:
                 second_results = self._llm_pass(
                     vote_elements, pending, glossaries, second, to_language, from_language, label="werkpaard-2"
@@ -341,7 +341,7 @@ class TranslationPipeline:
                 glossaries[key] = self._element_glossary(element, fixed)
                 pending[key] = {f: v for f, v in element.fields.items() if f not in fixed}
 
-            with_pending = [e for e in level_elements if pending[(e.section, e.key)]]
+            with_pending = [e for e in level_elements if pending[e.section, e.key]]
             pending_only = {k: v for k, v in pending.items() if v}
 
             if with_pending:

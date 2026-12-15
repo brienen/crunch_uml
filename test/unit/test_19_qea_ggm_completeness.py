@@ -32,18 +32,16 @@ SCHEMA = "ggm24_completeness"
 @pytest.fixture(scope="module")
 def imported_schema():
     """Import the GGM .qea once for the whole module."""
-    cli.main(
-        [
-            "-sch",
-            SCHEMA,
-            "import",
-            "-f",
-            GGM_QEA,
-            "-t",
-            "qea",
-            "-db_create",
-        ]
-    )
+    cli.main([
+        "-sch",
+        SCHEMA,
+        "import",
+        "-f",
+        GGM_QEA,
+        "-t",
+        "qea",
+        "-db_create",
+    ])
     database = db.Database(const.DATABASE_URL, db_create=False)
     return sch.Schema(database, schema_name=SCHEMA)
 

@@ -201,22 +201,20 @@ def bouw_model():
 
 
 def exporteer(outputfile=OUTPUT, extra=()):
-    cli.main(
-        [
-            "-sch",
-            SCHEMA,
-            "export",
-            "-f",
-            outputfile,
-            "-t",
-            "ttl",
-            "--linked_data_namespace",
-            BASE,
-            "--lod_language",
-            "",
-            *extra,
-        ]
-    )
+    cli.main([
+        "-sch",
+        SCHEMA,
+        "export",
+        "-f",
+        outputfile,
+        "-t",
+        "ttl",
+        "--linked_data_namespace",
+        BASE,
+        "--lod_language",
+        "",
+        *extra,
+    ])
     graph = Graph()
     graph.parse(outputfile, format="turtle")
     return graph
@@ -571,25 +569,23 @@ def test_rdf_en_jsonld_views_zonder_kopregel(export):
     views = "./test/output/lod_views_rdf"
     try:
         shutil.rmtree(views, ignore_errors=True)
-        cli.main(
-            [
-                "-sch",
-                SCHEMA,
-                "export",
-                "-f",
-                "./test/output/lod_views_rdf.rdf",
-                "-t",
-                "rdf",
-                "--linked_data_namespace",
-                BASE,
-                "--lod_version",
-                "v1.0",
-                "--lod_views_dir",
-                views,
-                "--lod_shapes_file",
-                "./test/output/lod_views_rdf-shapes",
-            ]
-        )
+        cli.main([
+            "-sch",
+            SCHEMA,
+            "export",
+            "-f",
+            "./test/output/lod_views_rdf.rdf",
+            "-t",
+            "rdf",
+            "--linked_data_namespace",
+            BASE,
+            "--lod_version",
+            "v1.0",
+            "--lod_views_dir",
+            views,
+            "--lod_shapes_file",
+            "./test/output/lod_views_rdf-shapes",
+        ])
         path = os.path.join(views, "kern", "bag", "bag.rdf")
         assert os.path.exists(path)
         assert not kopregel(path).startswith("# graph:")

@@ -70,11 +70,11 @@ def _build(schema) -> ContextMap:
     context_map: ContextMap = {}
 
     for pkg in packages.values():
-        context_map[("packages", pkg.id)] = _package_context(pkg.parent_package_id)
+        context_map["packages", pkg.id] = _package_context(pkg.parent_package_id)
 
     for section, objects in (("classes", classes.values()), ("enumerations", enums.values())):
         for obj in objects:
-            context_map[(section, obj.id)] = _package_context(obj.package_id)
+            context_map[section, obj.id] = _package_context(obj.package_id)
 
     # Siblings: names of the other attributes/literals of the same owner.
     siblings_by_owner: Dict[Tuple[str, str], list] = {}
@@ -96,9 +96,9 @@ def _build(schema) -> ContextMap:
         return ctx
 
     for attr in attributes:
-        context_map[("attributes", attr.id)] = _member_context("attributes", attr, classes.get(attr.clazz_id))
+        context_map["attributes", attr.id] = _member_context("attributes", attr, classes.get(attr.clazz_id))
     for lit in literals:
-        context_map[("enumerationliterals", lit.id)] = _member_context(
+        context_map["enumerationliterals", lit.id] = _member_context(
             "enumerationliterals", lit, enums.get(lit.enumeratie_id)
         )
 
