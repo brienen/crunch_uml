@@ -10,7 +10,7 @@ import crunch_uml.schema as sch
 from crunch_uml import const
 from crunch_uml import ea_geometry as geo
 from crunch_uml import ea_ids
-from crunch_uml.parsers.parser import Parser, ParserRegistry, fixtag
+from crunch_uml.parsers.parser import Parser, ParserRegistry, apply_koppeltag, fixtag
 
 logger = logging.getLogger()
 
@@ -537,6 +537,13 @@ class QEAParser(Parser):
         attrs_by_id = {a.id: a for a in schema.get_all_attributes()}
         assocs_by_id = {a.id: a for a in schema.get_all_associations()}
 
+        # Koppeltags (const.KOPPEL_TAGS) worden verzameld in plaats van overschreven;
+        # begin bij een herimport daarom leeg voor de elementen uit dit bestand.
+        for eaid in self._obj_id_map.values():
+            for obj in (classes_by_id.get(eaid), enums_by_id.get(eaid)):
+                if obj is not None and getattr(obj, "koppelingen", None):
+                    obj.koppelingen = None
+
         # Object tagged values (packages, classes, datatypes, enumerations).
         rows = conn.execute(
             sa.text(
@@ -560,6 +567,8 @@ class QEAParser(Parser):
                 obj = enums_by_id.get(self._obj_id_map.get(obj_id))
             else:
                 obj = classes_by_id.get(self._obj_id_map.get(obj_id))
+            if obj is not None and apply_koppeltag(obj, prop, value):
+                continue
             field = fixtag(prop)
             if obj is not None and hasattr(obj, field):
                 setattr(obj, field, normalize_newlines(value))

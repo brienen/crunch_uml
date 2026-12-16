@@ -7,7 +7,7 @@ an editable install keeps reporting the version it was installed with.
 
 import os
 
-__version__ = "0.8.11"
+__version__ = "0.8.12"
 
 
 def producer_build(repo=None):

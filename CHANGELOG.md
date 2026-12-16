@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.8.12 (2026-12-16)
+
+Links to other linked data travel from the EA model into the Linked Data.
+
+- **Link tags.** A tag named after a predicate (`owl:equivalentClass`, `skos:exactMatch`, `skos:closeMatch`, `skos:broadMatch`, `skos:narrowMatch`, `skos:relatedMatch`, `rdfs:subClassOf`, `rdfs:seeAlso`) on an object type or enumeration, with the IRI of the target as value, becomes a triple on that class or enumeration in the LOD export, in the ontology and in every view (submodel) that contains it. Up to 0.8.11 these tags were dropped on import, because there was no column for them: the GGM's 951 `owl:equivalentClass` tags to IMBOR, GWSW and NEN 3610 never reached the Linked Data.
+- **More than one value.** An element may carry the same link tag more than once, one tag per target, as EA holds them. The .qea and EA-XMI parsers collect them in the new column `koppelingen` (a JSON list of `[tag name, IRI]`) instead of letting the last one win. Tag names are matched case-insensitively; a value that is not an http(s) IRI is reported and skipped; a duplicate link counts once; a re-import starts empty for the elements it reads.
+- **XMI round trip.** The XMI renderer writes the links back as separate tags, not as a `koppelingen` tag. The EA repository updater does not treat the column as a tag.
+- The export logs the number of links per tag (`Koppelingen naar andere linked data: owl:equivalentClass 3, skos:exactMatch 1`). It says nothing about the targets themselves, not even a label.
+- `test_61` covers the tag names, the .qea import with repeated, invalid and duplicate tags, the XMI round trip, and the triples in the ontology and the views but not in the shapes.
+
 ## v0.8.11 (2026-12-16)
 
 Codes stay codes: a value without letters goes to no translation engine.

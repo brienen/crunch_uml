@@ -271,6 +271,28 @@ GeoSPARQL type; enumeration values sharing a slug (`A`, `A+`, `A++`) get a seque
 The tool checks the export against `test/data/mim/mim-shapes.ttl` (with `mim.ttl` as vocabulary) and
 summarises the findings per shape, path and constraint with example resources; `--json` writes the report.
 
+#### Links to other linked data
+
+An object type or enumeration can point to the same or a related concept in another source with a
+*link tag*: a tag whose name is the CURIE of the predicate and whose value is the full IRI of the target.
+The export writes each link tag as a triple on the class or enumeration, in the ontology and in every view
+that contains the element:
+
+| Link tag | Triple |
+|---|---|
+| `owl:equivalentClass` | the same class in another ontology (BAG, BRK, NEN 3610, IMBOR) |
+| `skos:exactMatch`, `skos:closeMatch`, `skos:broadMatch`, `skos:narrowMatch`, `skos:relatedMatch` | the same, nearly the same, a broader, narrower or related concept (Wikidata, Omgevingswet, RCE) |
+| `rdfs:subClassOf` | an external superclass |
+| `rdfs:seeAlso` | a related resource |
+
+An element may carry the same link tag more than once, one tag per target (in EA its own row in
+*Tagged Values*): Pand with `owl:equivalentClass` to the BAG and to the Stelselcatalogus has two
+`owl:equivalentClass` tags. The tag name is matched case-insensitively. A value that is not an http(s) IRI
+is reported and skipped on import; the same link twice counts once. The import keeps the links in the
+`koppelingen` column of classes and enumerations (a JSON list of `[tag name, IRI]`); the XMI export writes
+them back as separate tags. The export says nothing about the target itself, not even a label: that lives
+at the source. At the end of the export crunch_uml logs the number of links per link tag.
+
 #### Separate SHACL shapes
 
 With `--lod_shapes_file shapes.ttl` the renderer writes the SHACL layer to its own file: the NodeShapes under

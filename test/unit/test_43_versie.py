@@ -30,7 +30,7 @@ def _dispose_singleton():
 
 
 def test_versie_is_082_en_komt_uit_een_bron():
-    assert crunch_uml.__version__ == "0.8.11"
+    assert crunch_uml.__version__ == "0.8.12"
     with open("setup.py", encoding="utf-8") as f:
         setup = f.read()
     assert "crunch_uml/_version.py" in setup

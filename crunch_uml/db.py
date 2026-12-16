@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 import uuid
@@ -399,6 +400,34 @@ class UMLTags(UMLTagsCommon, UMLTagsGEMMA, UMLTagsMetadata):
     archimate_type = Column(String)
 
 
+class UMLKoppelingen:
+    """Koppelingen naar andere linked data, uit de koppeltags (``const.KOPPEL_TAGS``).
+
+    Een JSON-lijst van ``[tagnaam, IRI]`` in de volgorde van de tags. Het is geen
+    gewone tagkolom: een element kan dezelfde koppeltag meer dan eens hebben, en de
+    EA-repository-updater schrijft deze kolom niet als tag terug.
+    """
+
+    koppelingen = Column(Text)
+
+    def get_koppelingen(self):
+        """De koppelingen als lijst van ``(tagnaam, IRI)``."""
+        if not self.koppelingen:
+            return []
+        try:
+            return [(str(tag), str(iri)) for tag, iri in json.loads(self.koppelingen)]
+        except (TypeError, ValueError):
+            logger.warning(f"Onleesbare koppelingen bij {getattr(self, 'name', None)!r}: {self.koppelingen[:80]}")
+            return []
+
+    def add_koppeling(self, tag, iri):
+        """Voeg een koppeling toe; dezelfde (tagnaam, IRI) staat er maar één keer in."""
+        koppelingen = self.get_koppelingen()
+        if (tag, iri) not in koppelingen:
+            koppelingen.append((tag, iri))
+            self.koppelingen = json.dumps([list(k) for k in koppelingen], ensure_ascii=False)
+
+
 class UMLTagsAttribute(UMLTagsCommon, UMLTagsHistory, UMLTagsNumeriek, UMLTagsMetadata):
     lengte = Column(String)
     patroon = Column(String)
@@ -700,7 +729,7 @@ class Package(Base, UMLBase, UMLTagsDomain):  # type: ignore
         return sch.save(copy_instance)
 
 
-class Class(Base, UMLBase, UMLTags):  # type: ignore
+class Class(Base, UMLBase, UMLTags, UMLKoppelingen):  # type: ignore
     __tablename__ = "classes"
 
     package_id = Column(String, index=True)
@@ -967,7 +996,7 @@ class Attribute(Base, UML_Generic, UMLTagsAttribute):  # type: ignore
         return copy_instance
 
 
-class Enumeratie(Base, UMLBase, UMLTags):  # type: ignore
+class Enumeratie(Base, UMLBase, UMLTags, UMLKoppelingen):  # type: ignore
     __tablename__ = "enumerations"
 
     package_id = Column(String, index=True, nullable=False)

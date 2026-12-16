@@ -114,3 +114,19 @@ TAG_PROFILE = {
     'attribute': {'table': 't_attribute', 'properties': 't_attributeproperties', 'stereotype': 'AttributeType'},
     'association': {'table': 't_association', 'properties': 't_associationproperties', 'stereotype': 'AssociationType'},
 }
+
+# Koppeltags: tags met een koppeling van een klasse of enumeratie naar andere linked data.
+# De tagnaam is de CURIE van het predicaat, de waarde de IRI van het doel; een element mag
+# dezelfde koppeltag meer dan eens hebben. De import bewaart ze in de kolom ``koppelingen``,
+# de LOD-export maakt er triples van. Tagnamen worden zonder hoofdlettergevoeligheid
+# herkend, zoals EA ze vergelijkt.
+KOPPEL_TAGS = {
+    "owl:equivalentClass": "http://www.w3.org/2002/07/owl#equivalentClass",
+    "skos:exactMatch": "http://www.w3.org/2004/02/skos/core#exactMatch",
+    "skos:closeMatch": "http://www.w3.org/2004/02/skos/core#closeMatch",
+    "skos:broadMatch": "http://www.w3.org/2004/02/skos/core#broadMatch",
+    "skos:narrowMatch": "http://www.w3.org/2004/02/skos/core#narrowMatch",
+    "skos:relatedMatch": "http://www.w3.org/2004/02/skos/core#relatedMatch",
+    "rdfs:subClassOf": "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+    "rdfs:seeAlso": "http://www.w3.org/2000/01/rdf-schema#seeAlso",
+}
