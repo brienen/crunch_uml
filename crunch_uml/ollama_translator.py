@@ -331,8 +331,12 @@ _PRESERVE_PATTERNS: List[re.Pattern] = [
 ]
 
 
-def _should_preserve_unchanged(value: str) -> bool:
-    """Return True if ``value`` should be returned verbatim, skipping the LLM."""
+def should_preserve_unchanged(value: str) -> bool:
+    """Return True if ``value`` should be returned verbatim, skipping every
+    translation engine: a code without letters ("04", "2800"), a lone tag,
+    an EA identifier, a URL or a date. :func:`crunch_uml.lang.translate`
+    applies it before any engine since 0.8.11; up to 0.8.10 only the Ollama
+    route did, and Microsoft wrote numbers out ("04" → "Quatre")."""
     if not isinstance(value, str):
         return True
     s = value.strip()
@@ -410,7 +414,7 @@ def translate(
 
     # Fast-path: opaque tokens we never want the LLM to "translate" (it
     # tends to hallucinate around lone GUIDs / XML tags).
-    if _should_preserve_unchanged(value):
+    if should_preserve_unchanged(value):
         return value
 
     chat_url = f"{(url or _env_url()).rstrip('/')}/api/chat"

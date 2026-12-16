@@ -214,15 +214,21 @@ dropped (`FfentlicheAktivitT`).
 ## Opaque tokens are protected
 
 Some values have no meaningful translation and previously caused LLM
-hallucinations (e.g. "expand `<memo>`" → fictional content). The Ollama
-backend short-circuits these patterns entirely — no model call, source
-returned verbatim:
+hallucinations (e.g. "expand `<memo>`" → fictional content) or numbers
+written out (Microsoft turned the code `04` into "Quatre", "Vier" or
+"Four"). They go to no translation engine at all and keep the source text
+in every language, in every route (since 0.8.11; before, only in the
+Ollama route):
 
 * XML/HTML-like single tags: `<memo>`, `<typing>`, `</br>`, `<UML:Class>`
 * EA identifiers: `EAID_…`, `EAPK_…`, `EAID_syn_…`
 * URLs: `http://…`, `https://…`, `www.…`
 * ISO dates and timestamps: `2024-05-13`, `2024-05-13T10:30:00Z`
-* Pure punctuation or numbers
+* Pure punctuation or numbers: `04`, `2800`, `1.2.3`
+
+This also holds when the i18n file already has a translation for such a
+field: a run with `--update_i18n True` puts a written-out number back to the
+code. In the log such a text counts as `ongewijzigd`.
 
 ## Context-aware translation
 

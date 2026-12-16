@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from crunch_uml import ollama_translator
 from crunch_uml.languages import engine_language
+from crunch_uml.ollama_translator import should_preserve_unchanged
 
 logger = logging.getLogger()
 
@@ -64,6 +65,8 @@ DEADLINE_FACTOR = 4
 DEFAULT_TRANSLATORS = ("alibaba", "google")
 ON_FAIL_CHOICES = ("source", "skip")
 FAILED = "mislukt"
+# Telling en log voor teksten die geen machine krijgt: codes zonder letters, losse tags, EA-id's, URL's, datums.
+UNCHANGED = "ongewijzigd"
 
 Step = Tuple[str, Optional[str]]
 
@@ -224,15 +227,24 @@ def translate(value, to_language, from_language, *, context=None, max_retries=3,
     als ``CRUNCH_UML_TRANSLATE_ON_FAIL=skip``: dan blijft het veld onvertaald en probeert een volgende run het
     opnieuw.
 
+    Teksten zonder letters (``04``, ``2800``), losse tags, EA-id's, URL's en datums gaan naar geen enkele machine en
+    komen ongewijzigd terug (vanaf 0.8.11; telling ``ongewijzigd``).
+
     De optionele ``context``-dict gebruikt alleen Ollama; voor de externe machines heeft hij geen betekenis.
 
     Een online machine krijgt per verzoek ``CRUNCH_UML_TRANSLATE_TIMEOUT`` seconden (standaard 30) en per vertaling
     vier keer zoveel; daarna geldt hij als mislukt. Taalcodes die een machine anders kent, zet
     :func:`crunch_uml.languages.engine_language` om (``nb`` wordt ``no`` voor google en alibaba).
     """
+    _local.engine = None
+    if isinstance(value, str) and should_preserve_unchanged(value):
+        # Geen vertaalmachine: een code als '04' of '2800' blijft wat hij is (Microsoft schreef getallen uit), en
+        # een EA-id, URL, losse tag of datum heeft geen vertaling.
+        logger.debug(f"'{_short(value)}' blijft onvertaald: geen letters of een opaak token.")
+        _count(UNCHANGED)
+        return value
     chain = translation_chain()
     rounds = max(1, max_retries)
-    _local.engine = None
     logger.debug(f"Translating text '{value}' from '{from_language}' to '{to_language}' via {chain_label(chain)}...")
     for attempt in range(1, rounds + 1):
         for i, step in enumerate(chain):
