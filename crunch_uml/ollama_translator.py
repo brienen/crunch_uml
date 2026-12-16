@@ -30,9 +30,12 @@ from __future__ import annotations
 import logging
 import os
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional
 
 import requests
+
+from crunch_uml.languages import language_label, language_name
 
 logger = logging.getLogger()
 
@@ -117,25 +120,56 @@ def force_case(words: List[str], style: str) -> str:
     return " ".join(words)
 
 
+def _is_word_char(c: str) -> bool:
+    """Letter, cijfer of combinatieteken (accent dat los achter een letter staat), in elk schrift."""
+    return c.isalnum() or unicodedata.category(c).startswith("M")
+
+
+def _split_camel(part: str) -> List[str]:
+    """Split one separator-free token on case and digit boundaries, for every
+    script: "startAttendance" → ["start", "Attendance"], "XMLParser" →
+    ["XML", "Parser"], "ÖffentlicheAktivität" → ["Öffentliche", "Aktivität"].
+    Other characters (apostrophes, dots, ...) separate words and are dropped.
+
+    Up to 0.8.9 this was an ASCII-only regex, which silently dropped every
+    letter outside A-Z: "Öffentliche Aktivität" came back as "FfentlicheAktivitT".
+    """
+    words: List[str] = []
+    current = ""
+    for i, c in enumerate(part):
+        if not _is_word_char(c):
+            if current:
+                words.append(current)
+                current = ""
+            continue
+        if current:
+            prev = current[-1]
+            nxt = part[i + 1] if i + 1 < len(part) else ""
+            if (
+                c.isdigit() != prev.isdigit()
+                or (c.isupper() and prev.islower())
+                or (c.isupper() and prev.isupper() and nxt.islower())
+            ):
+                words.append(current)
+                current = ""
+        current += c
+    if current:
+        words.append(current)
+    return words
+
+
 def _split_words(s: str) -> List[str]:
     """Best-effort split of a translation string into words. Handles spaces,
-    underscores, hyphens and CamelCase boundaries."""
-    s = s.strip()
+    underscores, hyphens and CamelCase boundaries, in every script."""
+    s = unicodedata.normalize("NFC", s.strip())
     if not s:
         return []
-    # First split on obvious separators.
-    parts = re.split(r"[\s_\-]+", s)
     out: List[str] = []
-    for p in parts:
-        if not p:
-            continue
-        # Split CamelCase / PascalCase into words too, so "startAttendance"
-        # → ["start", "Attendance"] → we can re-case correctly.
-        sub = re.findall(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+", p)
-        if sub:
-            out.extend(sub)
-        else:
-            out.append(p)
+    # First split on obvious separators, then on CamelCase boundaries, so
+    # "startAttendance" → ["start", "Attendance"] → we can re-case correctly.
+    for p in re.split(r"[\s_\-]+", s):
+        if p:
+            out.extend(_split_camel(p))
     return out
 
 
@@ -170,7 +204,7 @@ data-modelling terminology (GEMMA, RSGB, BAG, BRP, RGBZ, ...). Translate the \
 user message from {from_language} to {to_language}.
 
 Output rules:
-- Output ONLY the translation. No preamble, no quotes, no explanations.
+- Output ONLY the {to_language_name} translation. No preamble, no quotes, no explanations.
 - Preserve special tokens verbatim: <memo>, #NOTES#..., line breaks, embedded
   EAID_... identifiers, URLs.
 - Keep domain acronyms unchanged: BAG, BRP, RSGB, GEMMA, RGBZ, BGT, BRK.
@@ -195,13 +229,64 @@ Case handling (CRITICAL - many inputs are identifiers, not prose):
 """
 
 
+# TranslateGemma is trained on one fixed prompt, without a system message
+# (model card, January 2026). Measured on the GGM (blind test, 16 Dec 2026)
+# it translates better with this prompt than with SYSTEM_PROMPT_TEMPLATE.
+TRANSLATEGEMMA_PROMPT_TEMPLATE = (
+    "You are a professional {from_name} ({from_code}) to {to_name} ({to_code}) translator. Your goal is to "
+    "accurately convey the meaning and nuances of the original {from_name} text while adhering to {to_name} "
+    "grammar, vocabulary, and cultural sensitivities.\n"
+    "Produce only the {to_name} translation, without any additional explanations or commentary. Please translate "
+    "the following {from_name} text into {to_name}:\n\n\n{text}"
+)
+
+
+def is_translategemma(model: Optional[str]) -> bool:
+    """True for the TranslateGemma models (``translategemma:27b-it-q8_0`` etc.)."""
+    return model is not None and "translategemma" in model.lower()
+
+
+def _identifier_as_words(value: str) -> str:
+    """An identifier as plain words for a model without casing instructions:
+    "aanvangAanwezigheid" → "aanvang aanwezigheid". Natural language and
+    ALL_CAPS acronyms come back unchanged; :func:`reconcile_case` restores the
+    identifier style on the way back."""
+    style = detect_case(value)
+    if style in (_CASE_NONE, _CASE_UPPER):
+        return value
+    words = _split_words(value)
+    if len(words) < 2:
+        return value
+    return " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in words)
+
+
+def _build_translategemma_messages(value: str, to_language: str, from_language: str) -> List[Dict[str, str]]:
+    prompt = TRANSLATEGEMMA_PROMPT_TEMPLATE.format(
+        from_name=language_name(from_language),
+        from_code=from_language,
+        to_name=language_name(to_language),
+        to_code=to_language,
+        text=_identifier_as_words(value),
+    )
+    return [{"role": "user", "content": prompt}]
+
+
 def _build_messages(
     value: str,
     to_language: str,
     from_language: str,
     context: Optional[Dict[str, Any]],
+    model: Optional[str] = None,
 ) -> List[Dict[str, str]]:
-    system = SYSTEM_PROMPT_TEMPLATE.format(from_language=from_language, to_language=to_language)
+    if is_translategemma(model):
+        return _build_translategemma_messages(value, to_language, from_language)
+    # Language names, not bare codes: with only "nb" or "pl" in the prompt the
+    # models often answered in English.
+    system = SYSTEM_PROMPT_TEMPLATE.format(
+        from_language=language_label(from_language),
+        to_language=language_label(to_language),
+        to_language_name=language_name(to_language),
+    )
     if context:
         # Compact human-readable hint, kept short on purpose.
         bits = []
@@ -241,8 +326,8 @@ _PRESERVE_PATTERNS: List[re.Pattern] = [
     re.compile(r"^www\.\S+$"),
     # ISO-ish dates / timestamps
     re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$"),
-    # Pure punctuation / symbols (no letters)
-    re.compile(r"^[^A-Za-z]+$"),
+    # Pure punctuation / symbols / digits: no letter of any script
+    re.compile(r"^[\W\d_]+$"),
 ]
 
 
@@ -254,6 +339,23 @@ def _should_preserve_unchanged(value: str) -> bool:
     if not s:
         return True
     return any(p.fullmatch(s) for p in _PRESERVE_PATTERNS)
+
+
+def _clean_identifier_answer(source: str, answer: str) -> str:
+    """Trim what a model adds around the translation of a name or identifier
+    (no whitespace in ``source``): only the first line, only the first of
+    several alternatives ("wydarzenie publiczne / aktywność publiczna"), and
+    no closing full stop the source does not have ("Obiekt noclegowy.").
+    Sentences are left alone."""
+    if not answer or detect_case(source) == _CASE_NONE:
+        return answer
+    lines = [line.strip() for line in answer.splitlines() if line.strip()]
+    answer = lines[0] if lines else ""
+    if "/" not in source and " / " in answer:
+        answer = answer.split(" / ", 1)[0].strip()
+    if not source.endswith(".") and answer.endswith(".") and not answer.endswith(".."):
+        answer = answer[:-1].rstrip()
+    return answer
 
 
 _TRIPLE_BACKTICK_RE = re.compile(r"^```(?:[a-zA-Z]+)?\n?(.*?)\n?```$", re.DOTALL)
@@ -279,6 +381,10 @@ def _strip_response(text: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+class EmptyTranslationError(ValueError):
+    """The model answered, but with an empty translation."""
+
+
 def translate(
     value: str,
     to_language: str,
@@ -292,8 +398,12 @@ def translate(
     """Translate ``value`` via the Ollama ``/api/chat`` endpoint.
 
     Raises :class:`requests.RequestException` (or any other ``Exception``
-    bubbling up from the HTTP call) when Ollama is unreachable so the
-    caller in :mod:`crunch_uml.lang` can apply the fallback.
+    bubbling up from the HTTP call) when Ollama is unreachable, and
+    :class:`EmptyTranslationError` when the model answers with nothing, so
+    the caller in :mod:`crunch_uml.lang` can apply the fallback.
+
+    TranslateGemma models get their own prompt (:data:`TRANSLATEGEMMA_PROMPT_TEMPLATE`),
+    every other model :data:`SYSTEM_PROMPT_TEMPLATE`.
     """
     if not isinstance(value, str) or value == "":
         return value
@@ -312,10 +422,15 @@ def translate(
     estimated_in_tokens = max(8, len(value) // 4)
     num_predict = min(2048, 4 * estimated_in_tokens + 128)
 
+    model = model or _env_model()
     payload: Dict[str, Any] = {
-        "model": model or _env_model(),
-        "messages": _build_messages(value, to_language, from_language, context),
+        "model": model,
+        "messages": _build_messages(value, to_language, from_language, context, model),
         "stream": False,
+        # Thinking models (gemma4, qwen3.x) otherwise spend num_predict on
+        # their reasoning and return an empty answer. Models without a
+        # thinking mode ignore the flag.
+        "think": False,
         "options": {
             "temperature": 0,
             "seed": 42,
@@ -333,5 +448,9 @@ def translate(
     resp.raise_for_status()
     data = resp.json()
     raw = (data.get("message") or {}).get("content", "")
-    cleaned = _strip_response(raw)
-    return reconcile_case(value, cleaned) or value
+    cleaned = _clean_identifier_answer(value, _strip_response(raw))
+    if not cleaned:
+        # Up to 0.8.9 the source text came back here and counted as a
+        # translation; now the next engine in the chain gets a turn.
+        raise EmptyTranslationError(f"{model} gaf een leeg antwoord")
+    return reconcile_case(value, cleaned)

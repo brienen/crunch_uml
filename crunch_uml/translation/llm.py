@@ -37,6 +37,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import requests
 
+from crunch_uml.languages import language_label
 from crunch_uml.ollama_translator import _strip_response, reconcile_case
 from crunch_uml.translation.config import TranslationConfig
 from crunch_uml.translation.termbank import Candidate
@@ -128,6 +129,9 @@ def build_messages(
 ) -> List[Dict[str, str]]:
     """Build the chat messages: compact context header, binding glossary,
     termbank candidates, then the source fields as JSON."""
+    # Language names, not bare codes: with only "nb" or "pl" the models often answered in English.
+    from_language = language_label(from_language)
+    to_language = language_label(to_language)
     system = SYSTEM_PROMPT_TEMPLATE.format(from_language=from_language, to_language=to_language)
 
     parts: List[str] = []
@@ -186,6 +190,9 @@ def translate_element_once(
         "messages": build_messages(element, to_language, from_language, glossary),
         "stream": False,
         "format": _json_schema_for(field_names),
+        # Thinking models (gemma4, qwen3.x) otherwise answer with an empty
+        # content; models without a thinking mode ignore the flag.
+        "think": False,
         # Houd het model tussen de passes warm (zie config): voorkomt
         # herladen wanneer een pass van het andere werkpaard langer duurt
         # dan Ollama's eigen 5-minuten-default.
@@ -240,7 +247,7 @@ def translate_element_once(
 def _normalize_name(name: str) -> str:
     """Reduce a name to its letters/digits, casefolded, so 'StartAttendance',
     'start_attendance' and 'start attendance' all agree."""
-    return re.sub(r"[^0-9a-zà-ÿ]+", "", name.casefold())
+    return re.sub(r"[\W_]+", "", name.casefold())
 
 
 def names_agree(a: Optional[str], b: Optional[str]) -> bool:

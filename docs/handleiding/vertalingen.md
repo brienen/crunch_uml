@@ -68,6 +68,14 @@ Of op de opdrachtregel: `--translate_chain google,bing,ollama`.
 - Zonder instelling geldt de keten van eerdere versies: `alibaba,google`, en bij `--translate_backend ollama`
   eerst Ollama: `ollama,alibaba,google`.
 - De keten geldt voor de backends `translators` en `ollama`, en voor het online vangnet van de `pipeline`.
+- Gebruik overal dezelfde taalcode. Kent een machine de taal onder een andere code, dan zet crunch_uml die om:
+  Google en Alibaba kennen Noors (Bokmål) alleen als `no`, Microsoft alleen als `nb`; met `--language nb` werkt
+  de hele keten.
+
+**Wachttijd.** Een online machine krijgt per verzoek 30 seconden (`CRUNCH_UML_TRANSLATE_TIMEOUT`, of
+`--translate_timeout`); een vertaling die in totaal langer dan vier keer die tijd duurt, geldt als mislukt en de
+volgende machine neemt het over. Zonder grens kan een verbinding die na een netwerkhapering niets meer terugstuurt
+een run urenlang stilleggen. Met `0` wacht crunch_uml onbeperkt, zoals tot en met 0.8.9.
 
 **Als de hele keten faalt**, blijft standaard de brontekst staan (`source`). Een volgende run met
 `--update_i18n True` ziet die dan als vertaald. Met `CRUNCH_UML_TRANSLATE_ON_FAIL=skip` (of
@@ -128,6 +136,7 @@ heeft voorrang op env-var, env-var op de default.**
 | Backend | `--translate_backend {translators,ollama,pipeline}` | `CRUNCH_UML_TRANSLATE_BACKEND` | `translators` |
 | Terugvalketen | `--translate_chain LIJST` | `CRUNCH_UML_TRANSLATE_CHAIN` | `alibaba,google` |
 | Als de keten faalt | `--translate_on_fail {source,skip}` | `CRUNCH_UML_TRANSLATE_ON_FAIL` | `source` |
+| Wachttijd online machine | `--translate_timeout SEC` | `CRUNCH_UML_TRANSLATE_TIMEOUT` | `30` (`0` = onbeperkt) |
 | Model | `--ollama_model TAG` | `CRUNCH_UML_OLLAMA_MODEL` | `mistral-small3.1:24b` |
 | Server URL | `--ollama_url URL` | `CRUNCH_UML_OLLAMA_URL` | `http://localhost:11434` |
 | Timeout | `--ollama_timeout SEC` | `CRUNCH_UML_OLLAMA_TIMEOUT` | `120` |
@@ -162,6 +171,20 @@ Schakelen kost één environment-variable of CLI-flag:
 crunch_uml … --ollama_model mistral-large:123b
 ```
 
+## Andere modellen: TranslateGemma en denkmodellen
+
+- **Talen bij naam.** De prompt noemt de talen voluit, `from Dutch (nl) to Norwegian Bokmål (nb)`. Met alleen de
+  code antwoordden modellen vaak in het Engels.
+- **TranslateGemma** (`ollama pull translategemma:27b-it-q8_0`) is getraind op één vaste prompt, zonder
+  systeembericht. Bevat de modelnaam `translategemma`, dan krijgt het model die prompt. Een identifier gaat als
+  losse woorden naar het model (`aanvangAanwezigheid` als `aanvang aanwezigheid`) en komt in de stijl van de bron
+  terug. Het antwoord op een naam wordt opgeschoond: alleen het eerste van meerdere alternatieven, geen punt aan
+  het eind.
+- **Denkmodellen** (gemma4, qwen3.x) besteden zonder meer hun hele antwoordruimte aan nadenken en geven dan een
+  leeg antwoord. crunch_uml zet het nadenken uit (`think: false`); modellen zonder denkstand negeren dat.
+- **Een leeg antwoord** telt als mislukt: de volgende machine in de keten neemt het over (tot en met 0.8.9 bleef de
+  brontekst staan).
+
 ## Casing wordt behouden
 
 Veel velden in een UML-model zijn identifiers, geen prozaregels. De
@@ -183,6 +206,9 @@ herstelt achteraf deterministisch met `reconcile_case`.
 
 Acroniemen als BAG, BRP en RSGB blijven onveranderd door zowel de prompt-
 instructies als de ALL_CAPS-detectie in het vangnet.
+
+Het herstel werkt in elk alfabet: `OpenbareActiviteit` wordt in het Duits `ÖffentlicheAktivität` en in het Pools
+`Bouwactiviteit` → `DziałalnośćBudowlana`. Tot en met 0.8.9 vielen letters buiten A-Z weg (`FfentlicheAktivitT`).
 
 ## Opake tokens zijn beschermd
 

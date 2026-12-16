@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v0.8.10 (2026-12-16)
+
+Local models translate into the language you ask for, names with accents survive, and a stalled connection no longer stops a run.
+
+- **Language names in the prompts.** The Ollama route and the pipeline named the languages only by code (`nb`, `pl`), and the models often answered in English. The prompts now say `from Dutch (nl) to Norwegian Bokmål (nb)`; `crunch_uml/languages.py` holds the names.
+- **TranslateGemma gets its own prompt.** A model whose name contains `translategemma` gets the single fixed prompt it was trained on, without a system message. Identifiers go to it as separate words (`aanvang aanwezigheid`) and come back in the style of the source. In a blind test on the GGM (German, French, Polish, Norwegian) this prompt scored better than the general one.
+- **Thinking models answer.** Every call to Ollama sends `think: false`. gemma4 and qwen3.x spent their whole answer budget on thinking and returned an empty answer, so the source text was kept; models without a thinking mode ignore the flag.
+- **An empty answer counts as failed.** The Ollama route returned the source text when the model answered with nothing, and it counted as a translation. It now raises `EmptyTranslationError`, so the next engine in the chain takes over or `CRUNCH_UML_TRANSLATE_ON_FAIL` applies.
+- **Answers for names are trimmed.** For a name or identifier, only the first line and the first of several alternatives count (`wydarzenie publiczne / aktywność publiczna`), and a closing full stop the source does not have is dropped.
+- **`reconcile_case` keeps every letter.** Splitting a translation into words used an ASCII-only pattern, so letters outside A-Z disappeared: `Öffentliche Aktivität` became `FfentlicheAktivitT`. The split now works in every script, normalises to NFC first, and the name comparison of the pipeline (`names_agree`) and the check for texts without letters do the same.
+- **Language codes per engine.** Google and Alibaba refuse `nb` and only know Norwegian (Bokmål) as `no`; Microsoft (`bing`) only knows `nb`. The chain converts the code for the engine whose turn it is, so `--language nb` works with every engine.
+- **Waiting time for online engines.** The translators library waited without limit, and on 16 December 2026 an i18n run stood still for five hours after a network hiccup. `CRUNCH_UML_TRANSLATE_TIMEOUT` / `--translate_timeout` (default 30 seconds, `0` = no limit) applies to each request; a translation that takes more than four times as long counts as failed and the next engine takes over.
+- `test_59` covers the language names, both prompts, `think`, the empty answer, the trimming, `reconcile_case` and `names_agree` with accented letters, the codes per engine, the waiting time and the hard limit.
+
 ## v0.8.9 (2026-12-15)
 
 Translation falls back along a chain of engines you choose, and the log says which engine did what.

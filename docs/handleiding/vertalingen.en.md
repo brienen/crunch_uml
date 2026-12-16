@@ -69,6 +69,14 @@ Or on the command line: `--translate_chain google,bing,ollama`.
 - Without the setting the chain of earlier versions applies: `alibaba,google`, and with
   `--translate_backend ollama` Ollama first: `ollama,alibaba,google`.
 - The chain applies to the `translators` and `ollama` backends and to the online safety net of the `pipeline`.
+- Use the same language code everywhere. When an engine knows the language under another code, crunch_uml
+  converts it: Google and Alibaba only know Norwegian (Bokmål) as `no`, Microsoft only as `nb`; with
+  `--language nb` the whole chain works.
+
+**Waiting time.** An online engine gets 30 seconds per request (`CRUNCH_UML_TRANSLATE_TIMEOUT`, or
+`--translate_timeout`); a translation that takes more than four times as long in total counts as failed and the
+next engine takes over. Without a limit, a connection that stops answering after a network hiccup can stall a run
+for hours. With `0` crunch_uml waits without limit, as up to and including 0.8.9.
 
 **When the whole chain fails**, the source text stays by default (`source`); a later run with
 `--update_i18n True` then treats it as translated. With `CRUNCH_UML_TRANSLATE_ON_FAIL=skip` (or
@@ -129,6 +137,7 @@ variable. **CLI wins over env var, env var wins over the default.**
 | Backend | `--translate_backend {translators,ollama,pipeline}` | `CRUNCH_UML_TRANSLATE_BACKEND` | `translators` |
 | Fallback chain | `--translate_chain LIST` | `CRUNCH_UML_TRANSLATE_CHAIN` | `alibaba,google` |
 | When the chain fails | `--translate_on_fail {source,skip}` | `CRUNCH_UML_TRANSLATE_ON_FAIL` | `source` |
+| Waiting time online engine | `--translate_timeout SEC` | `CRUNCH_UML_TRANSLATE_TIMEOUT` | `30` (`0` = no limit) |
 | Model | `--ollama_model TAG` | `CRUNCH_UML_OLLAMA_MODEL` | `mistral-small3.1:24b` |
 | Server URL | `--ollama_url URL` | `CRUNCH_UML_OLLAMA_URL` | `http://localhost:11434` |
 | Timeout | `--ollama_timeout SEC` | `CRUNCH_UML_OLLAMA_TIMEOUT` | `120` |
@@ -163,6 +172,19 @@ Switching takes one env var or CLI flag:
 crunch_uml … --ollama_model mistral-large:123b
 ```
 
+## Other models: TranslateGemma and thinking models
+
+- **Languages by name.** The prompt names the languages in full, `from Dutch (nl) to Norwegian Bokmål (nb)`. With
+  only the code, models often answered in English.
+- **TranslateGemma** (`ollama pull translategemma:27b-it-q8_0`) is trained on one fixed prompt, without a system
+  message. When the model name contains `translategemma`, the model gets that prompt. An identifier goes to the
+  model as separate words (`aanvangAanwezigheid` as `aanvang aanwezigheid`) and comes back in the style of the
+  source. The answer for a name is trimmed: only the first of several alternatives, no closing full stop.
+- **Thinking models** (gemma4, qwen3.x) otherwise spend their whole answer budget on thinking and return an empty
+  answer. crunch_uml turns thinking off (`think: false`); models without a thinking mode ignore it.
+- **An empty answer** counts as failed: the next engine in the chain takes over (up to and including 0.8.9 the
+  source text stayed).
+
 ## Casing is preserved
 
 Many UML model fields are identifiers, not prose. The Ollama backend
@@ -184,6 +206,10 @@ post-processing step (`reconcile_case`) afterwards.
 
 Acronyms like BAG, BRP and RSGB are kept unchanged through both the prompt
 instructions and the ALL_CAPS detection in the safety net.
+
+The repair works in every alphabet: `OpenbareActiviteit` becomes `ÖffentlicheAktivität` in German, and
+`Bouwactiviteit` becomes `DziałalnośćBudowlana` in Polish. Up to and including 0.8.9, letters outside A-Z were
+dropped (`FfentlicheAktivitT`).
 
 ## Opaque tokens are protected
 
