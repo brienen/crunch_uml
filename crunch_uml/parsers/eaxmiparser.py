@@ -4,7 +4,12 @@ import crunch_uml.db as db
 import crunch_uml.schema as sch
 from crunch_uml import ea_geometry as geo
 from crunch_uml import ea_ids
-from crunch_uml.parsers.parser import ParserRegistry, copy_values, fixtag
+from crunch_uml.parsers.parser import (
+    ParserRegistry,
+    apply_koppeltag,
+    copy_values,
+    fixtag,
+)
 from crunch_uml.parsers.xmiparser import XMIParser, object_type_of
 
 logger = logging.getLogger()
@@ -132,7 +137,11 @@ class EAXMIParser(XMIParser):
                 continue
 
             tags = get_sorted_tags(clazzref.xpath("./tags/tag"))
+            if getattr(clazz, "koppelingen", None):
+                clazz.koppelingen = None  # koppeltags worden verzameld; herimport begint leeg
             for tag in tags:
+                if apply_koppeltag(clazz, tag.get("name"), tag.get("value")):
+                    continue
                 if hasattr(clazz, fixtag(tag.get("name"))):
                     setattr(clazz, fixtag(tag.get("name")), tag.get("value"))
 
@@ -178,7 +187,11 @@ class EAXMIParser(XMIParser):
                 continue
 
             tags = get_sorted_tags(enumref.xpath("./tags/tag"))
+            if getattr(enum, "koppelingen", None):
+                enum.koppelingen = None  # koppeltags worden verzameld; herimport begint leeg
             for tag in tags:
+                if apply_koppeltag(enum, tag.get("name"), tag.get("value")):
+                    continue
                 if hasattr(enum, fixtag(tag.get("name"))):
                     setattr(enum, fixtag(tag.get("name")), tag.get("value"))
 

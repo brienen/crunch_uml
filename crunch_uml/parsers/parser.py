@@ -1,5 +1,6 @@
 import functools
 import logging
+import re
 from abc import ABC, abstractmethod
 
 import crunch_uml.schema as sch
@@ -75,6 +76,37 @@ def add_args(argumentparser, subparser_dict):
 @functools.lru_cache(maxsize=1024)
 def fixtag(tag):
     return tag.replace("-", "_").replace(" ", "_").lower()
+
+
+_KOPPEL_TAGS = {name.lower(): name for name in const.KOPPEL_TAGS}
+_IRI_RE = re.compile(r"^https?://\S+$")
+
+
+def koppeltag(name):
+    """De tagnaam zoals in ``const.KOPPEL_TAGS`` als ``name`` een koppeltag is, anders None."""
+    if not isinstance(name, str):
+        return None
+    return _KOPPEL_TAGS.get(name.strip().lower())
+
+
+def apply_koppeltag(obj, name, value):
+    """Bewaar een koppeltag als koppeling op ``obj`` (een klasse of enumeratie).
+
+    Geeft True als de tag een koppeltag is en ``obj`` koppelingen kan hebben; de
+    aanroeper verwerkt hem dan niet als gewone tag. Een waarde die geen http(s)-IRI is
+    wordt gemeld en overgeslagen. Meerdere tags met dezelfde naam blijven allemaal
+    bewaard, anders dan gewone tags, waarvan de laatste wint.
+    """
+    tag = koppeltag(name)
+    if tag is None or not hasattr(obj, "add_koppeling"):
+        return False
+    iri = value.strip() if isinstance(value, str) else ""
+    if not _IRI_RE.match(iri):
+        if iri:
+            logger.warning(f"Koppeltag {tag} op '{getattr(obj, 'name', obj)}' overgeslagen: geen IRI ({iri[:80]})")
+        return True
+    obj.add_koppeling(tag, iri)
+    return True
 
 
 def copy_values(node, obj):

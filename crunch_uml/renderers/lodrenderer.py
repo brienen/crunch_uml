@@ -2,6 +2,7 @@ import fnmatch
 import logging
 import os
 import re
+from collections import Counter
 from typing import Optional, Tuple
 from urllib.parse import urlunparse
 
@@ -726,6 +727,17 @@ class LodRenderer(ModelRenderer):
         cache[enum.id] = uris
         return uris
 
+    def addKoppelingen(self, g, uri, obj):
+        """Koppelingen naar andere linked data (koppeltags, ``const.KOPPEL_TAGS``) als
+        triples op de klasse of enumeratie, met de doel-IRI als object. Ze komen zo
+        ook in elke view waarin het element staat."""
+        for tag, iri in getattr(obj, "get_koppelingen", lambda: [])():
+            predicate = const.KOPPEL_TAGS.get(tag)
+            if predicate is None:
+                continue
+            g.add((uri, URIRef(predicate), URIRef(iri)))
+            self.koppelingen_geteld[tag] += 1
+
     def addEnumeration(self, g, enum, enum_uri, model_uri, shape_uri):
         """Render één enumeratie als owl:Class + skos:ConceptScheme (en
         mim:Enumeratie, rdfs:subClassOf skos:Concept, met een NodeShape op
@@ -741,6 +753,7 @@ class LodRenderer(ModelRenderer):
         if model_uri is not None:
             g.add((enum_uri, RDFS.isDefinedBy, model_uri))
         self.annotator.annotate_enumeration(enum_uri, enum, shape_uri)
+        self.addKoppelingen(g, enum_uri, enum)
 
         concepts = []
         concept_uris = self.conceptUris(enum_uri, enum)
@@ -865,6 +878,7 @@ class LodRenderer(ModelRenderer):
             # metagegevens op de resources hieronder.
             self._lang = getattr(args, "lod_language", "nl") or None
             self.annotator = MimAnnotator(g, base, self._lang)
+            self.koppelingen_geteld: Counter[str] = Counter()  # koppeltag -> aantal triples (addKoppelingen)
 
             # Namespaces en bindings
             shape_ns = Namespace(base + "shapes/")
@@ -1031,6 +1045,7 @@ class LodRenderer(ModelRenderer):
                         if cls.definitie is not None:
                             g.add((class_uri, RDFS.comment, self.lit(cls.definitie)))
                         self.annotator.annotate_class(class_uri, cls, soort)
+                        self.addKoppelingen(g, class_uri, cls)
 
                         for attribute in self.rendered_attributes(cls):
                             attr_uri = attr_uris[attribute.id]
@@ -1206,6 +1221,11 @@ class LodRenderer(ModelRenderer):
                 )
 
             logger.info(self.annotator.samenvatting())
+            if self.koppelingen_geteld:
+                logger.info(
+                    "Koppelingen naar andere linked data: "
+                    + ", ".join(f"{tag} {n}" for tag, n in sorted(self.koppelingen_geteld.items()))
+                )
             context = {
                 "class_dict": class_dict,
                 "enum_uris": enum_uris,

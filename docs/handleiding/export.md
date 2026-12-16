@@ -270,6 +270,29 @@ python tools/validate_mim_lod.py ontologie.ttl
 De tool toetst de export aan `test/data/mim/mim-shapes.ttl` (met `mim.ttl` als vocabulaire) en vat de
 meldingen samen per shape, pad en constraint, met voorbeeld-resources; `--json` schrijft het rapport weg.
 
+#### Koppelingen met andere linked data
+
+Een objecttype of enumeratie kan naar hetzelfde of een verwant begrip in een andere bron wijzen met een
+*koppeltag*: een tag waarvan de naam de CURIE van het predicaat is en de waarde de volledige IRI van het
+doel. De export zet elke koppeltag als triple op de klasse of enumeratie, in de ontologie en in elke view
+waarin het element staat:
+
+| Koppeltag | Triple |
+|---|---|
+| `owl:equivalentClass` | dezelfde klasse in een andere ontologie (BAG, BRK, NEN 3610, IMBOR) |
+| `skos:exactMatch`, `skos:closeMatch`, `skos:broadMatch`, `skos:narrowMatch`, `skos:relatedMatch` | hetzelfde, vrijwel hetzelfde, een ruimer, enger of verwant begrip (Wikidata, Omgevingswet, RCE) |
+| `rdfs:subClassOf` | een externe superklasse |
+| `rdfs:seeAlso` | een verwante resource |
+
+Een element mag dezelfde koppeltag meer dan eens hebben, één tag per doel (in EA een eigen regel in
+*Tagged Values*): Pand met `owl:equivalentClass` naar de BAG én de Stelselcatalogus heeft twee tags
+`owl:equivalentClass`. De tagnaam wordt zonder hoofdlettergevoeligheid herkend. Een waarde die geen
+http(s)-IRI is wordt bij de import gemeld en overgeslagen; dezelfde koppeling twee keer telt één keer. De
+import bewaart de koppelingen in de kolom `koppelingen` van klassen en enumeraties (JSON-lijst van
+`[tagnaam, IRI]`); de XMI-export schrijft ze terug als losse tags. Over het doel zelf zegt de export niets,
+ook geen label: dat staat bij de bron. Aan het eind van de export logt crunch_uml het aantal koppelingen per
+koppeltag.
+
 #### SHACL-shapes apart
 
 Met `--lod_shapes_file shapes.ttl` schrijft de renderer de SHACL-laag naar een eigen bestand: de NodeShapes

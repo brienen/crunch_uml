@@ -62,6 +62,7 @@ _NON_TAG_COLUMNS = {
     "primitive",
     "is_datatype",
     "object_type",  # the element kind is the extension element's xmi:type (_EXTENSION_TYPES), never a tag
+    "koppelingen",  # written as one tag per link (koppeltag), see _add_tags
     "verplicht",
     "mult_start",
     "mult_end",
@@ -136,6 +137,11 @@ def _add_tags(parent, obj, include=()):
             continue
         tag = etree.SubElement(tags, "tag")
         _set_attrs(tag, name=column, value=value, modelElement=obj.id)
+    # Links to other linked data: one tag per link, named after the predicate
+    # (const.KOPPEL_TAGS), as EA holds them; the eaxmi parser collects them again.
+    for name, iri in getattr(obj, "get_koppelingen", lambda: [])():
+        tag = etree.SubElement(tags, "tag")
+        _set_attrs(tag, name=name, value=iri, modelElement=obj.id)
     return tags
 
 
