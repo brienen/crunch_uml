@@ -338,6 +338,16 @@ def add_args(argumentparser, subparser_dict):
         ),
     )
     output_subparser.add_argument(
+        "--translate_timeout",
+        type=float,
+        default=None,
+        help=(
+            "i18n renderer: seconds to wait for each request to an online translation engine (default 30; 0 = no "
+            "limit). A translation that takes more than four times as long counts as failed and the next engine in "
+            "the chain takes over. Overrides CRUNCH_UML_TRANSLATE_TIMEOUT."
+        ),
+    )
+    output_subparser.add_argument(
         "--termbanks",
         type=str,
         default=None,

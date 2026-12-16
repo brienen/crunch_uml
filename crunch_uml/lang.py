@@ -7,6 +7,7 @@ from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
 from crunch_uml import ollama_translator
+from crunch_uml.languages import engine_language
 
 logger = logging.getLogger()
 
@@ -52,6 +53,14 @@ ts = _LazyModule("translators")
 # standaardvertaler van de translators-library (alibaba), dan google; bij de backend 'ollama' komt Ollama vooraan.
 ENV_CHAIN = "CRUNCH_UML_TRANSLATE_CHAIN"
 ENV_ON_FAIL = "CRUNCH_UML_TRANSLATE_ON_FAIL"
+# Wachttijd per verzoek aan een online vertaalmachine (vanaf 0.8.10). Zonder limiet wacht de translators-library
+# eeuwig op een verbinding die na een netwerkhapering niets meer terugstuurt; op 16 december 2026 stond een
+# i18n-run zo vijf uur stil.
+ENV_TIMEOUT = "CRUNCH_UML_TRANSLATE_TIMEOUT"
+DEFAULT_TIMEOUT = 30.0
+# Eén vertaling kan meerdere verzoeken doen (sessie verversen, taallijst ophalen, vertalen); duurt het geheel langer
+# dan dit veelvoud van de wachttijd, dan geeft crunch_uml de machine op en probeert het de volgende.
+DEADLINE_FACTOR = 4
 DEFAULT_TRANSLATORS = ("alibaba", "google")
 ON_FAIL_CHOICES = ("source", "skip")
 FAILED = "mislukt"
@@ -108,6 +117,46 @@ def on_fail() -> str:
     return value
 
 
+def translate_timeout() -> Optional[float]:
+    """Wachttijd in seconden per verzoek aan een online vertaalmachine; ``None`` bij 0 (geen limiet)."""
+    raw = os.environ.get(ENV_TIMEOUT, "").strip()
+    if not raw:
+        return DEFAULT_TIMEOUT
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning(f"Ongeldige waarde '{raw}' voor {ENV_TIMEOUT}; gebruik {DEFAULT_TIMEOUT:g} seconden.")
+        return DEFAULT_TIMEOUT
+    return value if value > 0 else None
+
+
+def _call_with_deadline(fn, seconds: Optional[float]):
+    """Roep ``fn`` aan en geef het op na ``seconds`` seconden (``None``: geen limiet).
+
+    De aanroep draait in een eigen daemon-thread. Blijft die hangen, dan gooit deze functie ``TimeoutError`` en
+    gaat de keten verder; de hangende thread houdt het proces niet in leven.
+    """
+    if not seconds:
+        return fn()
+    outcome: Dict[str, Any] = {}
+    done = threading.Event()
+
+    def run():
+        try:
+            outcome["result"] = fn()
+        except BaseException as e:  # noqa: BLE001 - doorgeven aan de aanroeper
+            outcome["error"] = e
+        finally:
+            done.set()
+
+    threading.Thread(target=run, name="crunch-uml-vertaling", daemon=True).start()
+    if not done.wait(seconds):
+        raise TimeoutError(f"geen antwoord binnen {seconds:g} seconden")
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["result"]
+
+
 def step_label(step: Step) -> str:
     name, model = step
     return f"{name}:{model}" if model else name
@@ -150,13 +199,18 @@ def _translate_with(step: Step, value, to_language, from_language, context):
         if model:
             return ollama_translator.translate(value, to_language, from_language, context=context, model=model)
         return ollama_translator.translate(value, to_language, from_language, context=context)
-    return ts.translate_text(
-        value,
-        to_language=to_language,
-        from_language=from_language,
-        translator=name,
-        update_session_after_seconds=10,
-        if_ignore_limit_of_length=True,
+    timeout = translate_timeout()
+    return _call_with_deadline(
+        lambda: ts.translate_text(
+            value,
+            to_language=engine_language(name, to_language),
+            from_language=engine_language(name, from_language),
+            translator=name,
+            update_session_after_seconds=10,
+            if_ignore_limit_of_length=True,
+            timeout=timeout,
+        ),
+        timeout * DEADLINE_FACTOR if timeout else None,
     )
 
 
@@ -171,6 +225,10 @@ def translate(value, to_language, from_language, *, context=None, max_retries=3,
     opnieuw.
 
     De optionele ``context``-dict gebruikt alleen Ollama; voor de externe machines heeft hij geen betekenis.
+
+    Een online machine krijgt per verzoek ``CRUNCH_UML_TRANSLATE_TIMEOUT`` seconden (standaard 30) en per vertaling
+    vier keer zoveel; daarna geldt hij als mislukt. Taalcodes die een machine anders kent, zet
+    :func:`crunch_uml.languages.engine_language` om (``nb`` wordt ``no`` voor google en alibaba).
     """
     chain = translation_chain()
     rounds = max(1, max_retries)
