@@ -878,7 +878,7 @@ class LodRenderer(ModelRenderer):
             # metagegevens op de resources hieronder.
             self._lang = getattr(args, "lod_language", "nl") or None
             self.annotator = MimAnnotator(g, base, self._lang)
-            self.koppelingen_geteld = Counter()  # koppeltag -> aantal triples (addKoppelingen)
+            self.koppelingen_geteld: Counter[str] = Counter()  # koppeltag -> aantal triples (addKoppelingen)
 
             # Namespaces en bindings
             shape_ns = Namespace(base + "shapes/")
