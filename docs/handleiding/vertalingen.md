@@ -213,15 +213,21 @@ Het herstel werkt in elk alfabet: `OpenbareActiviteit` wordt in het Duits `Öffe
 ## Opake tokens zijn beschermd
 
 Bepaalde waarden hebben geen zinvolle vertaling en zorgden voorheen voor
-LLM-hallucinatie (b.v. "expand `<memo>`" → fictieve inhoud). De Ollama-
-backend skipt deze patronen volledig — geen model-call, brontekst
-verbatim terug:
+LLM-hallucinatie (b.v. "expand `<memo>`" → fictieve inhoud) of voor
+uitgeschreven getallen (Microsoft maakte van de code `04` "Quatre", "Vier"
+of "Four"). Ze gaan naar geen enkele vertaalmachine en houden in elke taal
+de brontekst, in alle routes (vanaf 0.8.11; daarvoor alleen in de
+Ollama-route):
 
 * XML/HTML-achtige enkelvoudige tags: `<memo>`, `<typing>`, `</br>`, `<UML:Class>`
 * EA-identifiers: `EAID_…`, `EAPK_…`, `EAID_syn_…`
 * URLs: `http://…`, `https://…`, `www.…`
 * ISO-datums en -timestamps: `2024-05-13`, `2024-05-13T10:30:00Z`
-* Pure leestekens of cijfers
+* Pure leestekens of cijfers: `04`, `2800`, `1.2.3`
+
+Dat geldt ook als het i18n-bestand al een vertaling voor zo'n veld heeft: een
+run met `--update_i18n True` zet een uitgeschreven getal terug op de code. In
+de log telt zo'n tekst als `ongewijzigd`.
 
 ## Context-bewust vertalen
 

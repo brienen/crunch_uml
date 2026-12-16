@@ -11,7 +11,7 @@ import sqlalchemy
 from sqlalchemy.ext.hybrid import hybrid_property
 
 import crunch_uml.schema as sch
-from crunch_uml import const, db, generator, lang, util
+from crunch_uml import const, db, generator, lang, ollama_translator, util
 from crunch_uml.renderers.renderer import Renderer, RendererRegistry
 
 logger = logging.getLogger()
@@ -140,6 +140,13 @@ class JSONRenderer(Renderer):
             json.dump(all_data, json_file, default=str, indent=4, sort_keys=True)
 
 
+def _keeps_source(value: str) -> bool:
+    """Een code zonder letters ('04', '2800'), losse tag, EA-id, URL of datum gaat naar geen vertaalmachine en houdt in
+    elke taal de bron, ook als het i18n-bestand al een vertaling heeft: tot en met 0.8.10 schreef Microsoft getallen uit
+    ('04' werd 'Quatre'). Een volgende run met update_i18n herstelt zulke velden zo vanzelf."""
+    return ollama_translator.should_preserve_unchanged(value)
+
+
 @RendererRegistry.register(
     "i18n",
     descr=(
@@ -234,6 +241,8 @@ class I18nRenderer(JSONRenderer):
                     for field, value in record.items():
                         if not isinstance(value, str) or util.is_empty_or_none(value):
                             continue
+                        if _keeps_source(value):
+                            continue
                         if _existing(section, key, field) is not None:
                             continue
                         cache_key = (value, section, field) if context_enabled else value
@@ -305,6 +314,9 @@ class I18nRenderer(JSONRenderer):
                     for field, value in record.items():
                         if not isinstance(value, str) or util.is_empty_or_none(value):
                             continue
+                        if _keeps_source(value):
+                            translated_record[field] = value
+                            continue
                         pre = _existing(section, key, field)
                         if pre is not None:
                             translated_record[field] = pre
@@ -360,6 +372,7 @@ class I18nRenderer(JSONRenderer):
                         for field, value in record.items()
                         if isinstance(value, str)
                         and not util.is_empty_or_none(value)
+                        and not _keeps_source(value)
                         and _existing(section, key, field) is None
                     }
                     if pending:
@@ -389,6 +402,9 @@ class I18nRenderer(JSONRenderer):
                     last_key = key
                     for field, value in record.items():
                         if not isinstance(value, str) or util.is_empty_or_none(value):
+                            continue
+                        if _keeps_source(value):
+                            translated_record[field] = value
                             continue
                         pre = _existing(section, key, field)
                         if pre is not None:

@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.8.11 (2026-12-16)
+
+Codes stay codes: a value without letters goes to no translation engine.
+
+- **Numbers are no longer written out.** Up to 0.8.10 only the Ollama route kept values without letters as they were; the route through the translators library sent them along, and Microsoft (`bing`) wrote numbers out. In the GGM about 600 codes of enumeration values per language were translated that way (`04` became `Quatre`, `Vierzehn`, `Four`; `2800` became `To tusen åtte hundre`). `lang.translate` now returns such values unchanged before any engine is tried, for every route: codes and numbers without letters (`04`, `2800`, `1.2.3`), lone tags (`<memo>`), EA identifiers, URLs and dates. The log counts them as `ongewijzigd`.
+- **Existing i18n files repair themselves.** The i18n renderer gives such values the source text in every language, also when the i18n file already holds a translation for the field, in both the string flow and the `pipeline` backend. A run with `update_i18n` therefore puts written-out numbers back to the code.
+- `ollama_translator.should_preserve_unchanged` is the public name of the check (was `_should_preserve_unchanged`).
+- `test_60` covers the values that go to no engine, the values that still do, and the repair in the renderer with and without `update_i18n` and in the `pipeline` backend.
+
 ## v0.8.10 (2026-12-16)
 
 Local models translate into the language you ask for, names with accents survive, and a stalled connection no longer stops a run.
